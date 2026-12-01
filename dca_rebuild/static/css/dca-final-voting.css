@@ -1,1 +1,47 @@
 .lf-final{max-width:1100px;margin:auto;padding:24px 16px 60px}.lf-final-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,280px);gap:24px;align-items:start}.lf-final-category{border:1px solid currentColor;border-radius:8px;padding:14px;margin:0 0 12px}.lf-final-category summary{font-weight:700;cursor:pointer}.lf-final-nominee{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid #8885}.lf-final-nominee small{flex-basis:100%;opacity:.8}.lf-final-nominee label{cursor:pointer}.lf-final-button{display:inline-block;background:#1764a4;color:white!important;border:0;border-radius:5px;padding:12px 18px;font-weight:700;margin:12px 0;cursor:pointer}.lf-final-skip{margin-top:8px;background:transparent;color:inherit;border:1px solid currentColor;padding:6px;cursor:pointer}.lf-final aside h2{font-size:1rem}.lf-final table{width:100%;border-collapse:collapse}.lf-final td,.lf-final th{padding:8px;border-bottom:1px solid #8885;text-align:left}.lf-final input{max-width:100%}@media(max-width:720px){.lf-final-layout{grid-template-columns:1fr}.lf-final aside{grid-row:1}}
+/* Public ballot only; leave existing administrative styles intact. */
+#dca-ballot{--ballot-paper:#fff;--ballot-ink:#14253c;--ballot-muted:#526176;--ballot-line:#d4dbe4;--ballot-accent:#163e70;--ballot-soft:#edf3f9;max-width:1200px!important;margin:0 auto!important;padding:30px 22px 64px!important;color:var(--ballot-ink);background:transparent!important;border:0!important;box-shadow:none!important}
+html[data-theme="dark"] #dca-ballot{--ballot-paper:#14243a;--ballot-ink:#edf3fa;--ballot-muted:#aebed0;--ballot-line:#40536b;--ballot-accent:#a9d1ff;--ballot-soft:#203650}
+#dca-ballot *{box-sizing:border-box}
+#dca-ballot .lf-ballot-header{margin:0 0 24px;padding:0;background:none;border:0}
+#dca-ballot .lf-ballot-kicker{font-size:.75rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--ballot-muted);margin:0 0 8px}
+#dca-ballot h1{font-size:clamp(1.85rem,3vw,2.5rem)!important;line-height:1.15!important;letter-spacing:-.035em!important;margin:0 0 8px!important;color:inherit!important}
+#dca-ballot p{font-size:.9rem;line-height:1.55;margin:0 0 8px;color:var(--ballot-muted)}
+#dca-ballot .lf-ballot-layout{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:28px;align-items:start}
+#dca-ballot #final-ballot{padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;min-width:0}
+#dca-ballot .lf-ballot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+#dca-ballot .lf-ballot-category{min-width:0;margin:0;padding:0 12px 8px;border:1px solid var(--ballot-line);border-radius:6px;background:var(--ballot-paper);color:inherit}
+#dca-ballot .lf-ballot-category legend{float:left;width:100%;padding:13px 0 8px;margin:0;font-size:1rem;font-weight:750;line-height:1.3;border-bottom:2px solid var(--ballot-ink)}
+#dca-ballot .lf-ballot-category legend span{font-size:.72rem;color:var(--ballot-muted);margin-right:5px;font-variant-numeric:tabular-nums}
+#dca-ballot .lf-ballot-category-meta{clear:both;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;font-size:.72rem;color:var(--ballot-muted)}
+#dca-ballot .lf-ballot-option{border-top:1px solid var(--ballot-line);padding:0 0 5px;margin:0;min-width:0}
+#dca-ballot .lf-ballot-option:has(input:checked){background:var(--ballot-soft)}
+#dca-ballot .lf-ballot-choice{display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 4px}
+#dca-ballot .lf-ballot-choice input[type=radio]{appearance:none!important;-webkit-appearance:none!important;width:24px!important;height:16px!important;min-width:24px!important;border:1.5px solid var(--ballot-ink)!important;border-radius:50%!important;background:transparent!important;margin:0!important;padding:0!important;flex:0 0 auto;cursor:pointer;box-shadow:none!important}
+#dca-ballot .lf-ballot-choice input[type=radio]:checked{background:var(--ballot-ink)!important}
+#dca-ballot .lf-ballot-choice input[type=radio]:disabled{opacity:.5;cursor:default}
+#dca-ballot .lf-ballot-choice input:focus-visible{outline:2px solid var(--ballot-accent);outline-offset:3px}
+#dca-ballot .lf-ballot-choice label{flex:1;display:block!important;font-size:.9rem!important;font-weight:650!important;line-height:1.35!important;margin:0!important;padding:8px 0!important;cursor:pointer;color:inherit!important;overflow-wrap:anywhere}
+#dca-ballot .lf-ballot-choice strong{flex:1;overflow-wrap:anywhere}
+#dca-ballot .lf-ballot-rank,#dca-ballot .lf-ballot-total{font-size:.7rem;color:var(--ballot-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#dca-ballot .lf-ballot-extra{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:0 4px 4px 38px}
+#dca-ballot .lf-ballot-extra details{max-width:100%;min-width:0}
+#dca-ballot .lf-ballot-info{margin:0 0 6px;padding:0;border:0!important;background:transparent!important;box-shadow:none!important;font-size:.72rem;color:var(--ballot-muted)}
+#dca-ballot .lf-ballot-info summary{cursor:pointer;font-weight:400;font-size:.72rem;color:var(--ballot-muted);padding:0!important;background:none!important}
+#dca-ballot .lf-ballot-info p{font-size:.78rem;margin:6px 0;overflow-wrap:anywhere}
+#dca-ballot .lf-ballot-text{appearance:none!important;display:inline!important;background:transparent!important;color:var(--ballot-accent)!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;margin:0!important;min-height:0!important;font-size:.75rem!important;font-weight:550!important;line-height:1.5!important;text-decoration:underline!important;text-underline-offset:2px;cursor:pointer;white-space:normal}
+#dca-ballot .lf-ballot-primary{display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;padding:10px 18px!important;border-radius:6px!important;border:1px solid #163e70!important;background:#163e70!important;color:#fff!important;text-decoration:none!important;font-size:.88rem!important;font-weight:700!important;box-shadow:none!important;cursor:pointer;white-space:nowrap}
+#dca-ballot .lf-ballot-auth,#dca-ballot .lf-ballot-submit{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--ballot-paper);border:1px solid var(--ballot-line);border-radius:8px;padding:14px 16px;margin:0 0 20px;font-size:.88rem}
+#dca-ballot .lf-ballot-submit{margin:18px 0 0}
+#dca-ballot .lf-ballot-submit p{margin:0}
+#dca-ballot .lf-ballot-status{padding:10px 12px;background:var(--ballot-soft);border-radius:5px;margin-bottom:16px}
+#dca-ballot .lf-ballot-progress{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:.78rem;color:var(--ballot-muted)}
+#dca-ballot .lf-ballot-progress progress{width:35%;height:7px;accent-color:var(--ballot-accent)}
+#dca-ballot .lf-ballot-sidebar{padding:0!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#dca-ballot .lf-ballot-sidebar section{padding:0 0 16px!important;margin:0 0 16px!important;border:0!important;border-bottom:1px solid var(--ballot-line)!important;background:transparent!important;box-shadow:none!important}
+#dca-ballot .lf-ballot-sidebar h2{font-size:.72rem!important;text-transform:uppercase;letter-spacing:.07em;color:var(--ballot-muted);margin:0 0 10px!important}
+#dca-ballot .lf-ballot-date{font-size:1.2rem;line-height:1.3;display:block;margin:0 0 4px}
+#dca-ballot .lf-ballot-sidebar p,#dca-ballot .lf-ballot-sidebar li{font-size:.8rem;line-height:1.55}
+#dca-ballot .lf-ballot-sidebar ol{padding-left:17px;margin:0 0 10px}
+@media(max-width:1000px){#dca-ballot .lf-ballot-layout{grid-template-columns:minmax(0,1fr) 190px;gap:18px}}
+@media(max-width:760px){#dca-ballot{padding:20px 14px 40px!important}#dca-ballot .lf-ballot-layout{grid-template-columns:1fr}#dca-ballot .lf-ballot-grid{grid-template-columns:1fr}#dca-ballot .lf-ballot-auth,#dca-ballot .lf-ballot-submit{flex-wrap:wrap}#dca-ballot .lf-ballot-sidebar{margin-top:12px!important}}
