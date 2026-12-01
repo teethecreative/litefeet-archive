@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import secrets
 import random
+import unicodedata
 from collections import defaultdict
 from flask import abort, flash, redirect, render_template, request, session, url_for, Response
 from sqlalchemy import Column, Integer, String, DateTime, Boolean, Text, UniqueConstraint, func
@@ -66,7 +67,40 @@ class Audit(Base):
     action=Column(String(50),nullable=False)
     detail=Column(Text,nullable=False)
     created_at=Column(DateTime,default=now,nullable=False)
-TABLES=[x.__table__ for x in (Election,Category,Candidate,Gate,Ballot,Vote,Audit)]
+class WriteIn(Base):
+    __tablename__="dca_final_writein_2026"
+    candidate_id=Column(Integer,primary_key=True)
+    category_id=Column(Integer,nullable=False)
+    normalized_name=Column(String(250),nullable=False)
+    __table_args__=(UniqueConstraint("category_id","normalized_name"),)
+
+TABLES=[x.__table__ for x in (Election,Category,Candidate,Gate,Ballot,Vote,Audit,WriteIn)]
+
+def normalize_writein(value):
+    return " ".join(unicodedata.normalize("NFKC",value).split()).casefold()
+
+def writein_candidate(db,c,value):
+    name=" ".join(unicodedata.normalize("NFKC",value).split())
+    if not 1<=len(name)<=100 or any(unicodedata.category(ch).startswith("C") for ch in name):
+        abort(400,"Enter a valid write-in name of 1–100 characters.")
+    normalized=normalize_writein(name)
+    if c.id==68 and normalized=="tie":
+        abort(400,"This nominee is not eligible for Best Footwork.")
+    for p in db.query(Candidate).filter_by(category_id=c.id).all():
+        if normalize_writein(p.name)==normalized:
+            if p.disqualified_at:abort(400,"This nominee is not eligible.")
+            if p.active:return p
+            if not db.get(WriteIn,p.id):
+                db.add(WriteIn(candidate_id=p.id,category_id=c.id,normalized_name=normalized))
+            return p
+    lowest=db.query(func.min(Candidate.id)).scalar() or 0
+    pid=min(0,lowest)-1
+    p=Candidate(id=pid,category_id=c.id,name=name,nomination_count=0,position=100000+abs(pid),active=False)
+    db.add(p)
+    db.add(WriteIn(candidate_id=pid,category_id=c.id,normalized_name=normalized))
+    db.flush()
+    return p
+
 def election(db,lock=False):
     db.execute(insert_for(db,Election).values(id=1,initialized=False,paused=False,released=False).on_conflict_do_nothing(index_elements=["id"]))
     q=db.query(Election).filter_by(id=1)
@@ -116,7 +150,14 @@ def install_final_voting(app,ns):
     Base.metadata.create_all(bind=ns["engine"],tables=TABLES,checkfirst=True)
     def prepare(db,t):
         e=election(db,True)
-        if START<=t:initialize(db,e)
+        if START<=t:
+            initialize(db,e)
+            p=db.get(Candidate,123)
+            if p and p.category_id==68 and normalize_writein(p.name)=="tie" and not p.disqualified_at:
+                p.active=False
+                p.disqualified_at=t
+                db.add(Audit(action="remove_nominee",detail="Best Footwork: Tie (owner request); records preserved."))
+                db.flush()
         return e
     def csrf():
         return session.setdefault("dca_final_csrf",secrets.token_urlsafe(32))
@@ -138,11 +179,19 @@ def install_final_voting(app,ns):
                 selected=[]
                 for key in request.form:
                     if not key.startswith("vote_"):continue
-                    try:cid=int(key[5:]);values=request.form.getlist(key);pid=int(values[0])
-                    except (ValueError,IndexError):abort(400)
+                    try:cid=int(key[5:]);values=request.form.getlist(key)
+                    except ValueError:abort(400)
                     if len(values)!=1:abort(400)
-                    c=db.get(Category,cid);p=db.get(Candidate,pid)
-                    if not c or not p or p.category_id!=cid or not p.active or p.disqualified_at or not category_open(c,t) or (c.runoff_round and not p.runoff):abort(400,"Invalid finalist or closed category.")
+                    c=db.get(Category,cid)
+                    if not c or not category_open(c,t):abort(400,"Closed category.")
+                    if values[0]=="writein":
+                        if c.runoff_round:abort(400,"Runoffs are restricted to tied finalists.")
+                        p=writein_candidate(db,c,request.form.get("writein_"+str(cid),""))
+                    else:
+                        try:pid=int(values[0])
+                        except ValueError:abort(400)
+                        p=db.get(Candidate,pid)
+                        if not p or p.category_id!=cid or not p.active or p.disqualified_at or (c.runoff_round and not p.runoff):abort(400,"Invalid finalist.")
                     selected.append((c,p))
                 if not selected:abort(400,"Select at least one nominee.")
                 # The election row lock serializes ballot validation on PostgreSQL.
@@ -195,17 +244,24 @@ def install_final_voting(app,ns):
                     v=db.get(Vote,request.form.get("id",type=int));reason=request.form.get("reason","").strip()
                     if not v or not reason or v.invalidated_at:abort(400)
                     v.invalidated_at=t;v.invalidation_reason=reason;detail=f"{v.id}: {reason}"
+                elif action in ("approve_writein","reject_writein"):
+                    p=db.get(Candidate,request.form.get("id",type=int))
+                    if not p or not db.get(WriteIn,p.id) or p.active or p.disqualified_at:abort(400)
+                    if action=="approve_writein":p.active=True
+                    else:p.disqualified_at=t
+                    detail=f"{p.id}: {p.name}"
                 elif action=="disqualify":
                     p=db.get(Candidate,request.form.get("id",type=int));reason=request.form.get("reason","").strip()
                     if not p or not p.active or p.disqualified_at or not reason:abort(400)
                     p.disqualified_at=t;p.active=False
-                    reserve=db.query(Candidate).filter_by(category_id=p.category_id,active=False).filter(Candidate.disqualified_at.is_(None)).order_by(Candidate.position).first()
+                    reserve=db.query(Candidate).filter_by(category_id=p.category_id,active=False).filter(Candidate.id>0,Candidate.disqualified_at.is_(None),~Candidate.id.in_(db.query(WriteIn.candidate_id))).order_by(Candidate.position).first()
                     if reserve:reserve.active=True
                     detail=f"{p.id}: {reason}"
                 elif action=="runoff":
                     if t<END:abort(409)
                     c=db.get(Category,request.form.get("id",type=int))
                     if not c or (c.runoff_end and t<c.runoff_end):abort(409)
+                    if db.query(WriteIn).join(Candidate,Candidate.id==WriteIn.candidate_id).filter(WriteIn.category_id==c.id,Candidate.active.is_(False),Candidate.disqualified_at.is_(None)).first():abort(409,"Review pending write-ins first.")
                     totals=tally(db);ps=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
                     pool=[p for p in ps if p.runoff] if c.runoff_round else ps
                     best=max((totals.get(p.id,0) for p in pool),default=-1)
@@ -215,6 +271,7 @@ def install_final_voting(app,ns):
                     c.runoff_round+=1;c.runoff_end=t+timedelta(hours=72);detail=str(c.id)
                 elif action=="release":
                     if t<END:abort(409)
+                    if db.query(WriteIn).join(Candidate,Candidate.id==WriteIn.candidate_id).filter(Candidate.active.is_(False),Candidate.disqualified_at.is_(None)).first():abort(409,"Review pending write-ins before release.")
                     for c in rows(db,e,t,admin=True):
                         if c["open"] or len([p for p in c["people"] if p["rank"]==1])>1:abort(409,"Resolve all first-place ties and runoffs first.")
                     e.released=True
@@ -231,4 +288,6 @@ def install_final_voting(app,ns):
             records=db.query(Vote,Ballot).join(Ballot,Ballot.id==Vote.ballot_id).order_by(Vote.id.desc()).limit(200).all()
             names={p.id:p.name for p in db.query(Candidate)}
             contacts={c.submitter_hash:c.email_address for c in db.query(DCANominationContact).filter(DCANominationContact.submitter_hash.in_([b.voter for v,b in records])).all()} if records else {}
-            return render_template("dca_final_admin.html",categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf())
+            pending=db.query(Candidate,Category).join(WriteIn,WriteIn.candidate_id==Candidate.id).join(Category,Category.id==Candidate.category_id).filter(Candidate.active.is_(False),Candidate.disqualified_at.is_(None)).order_by(Category.position,Candidate.name).all()
+            totals=tally(db)
+            return render_template("dca_final_admin.html",categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf(),pending_writeins=[dict(id=p.id,name=p.name,category=c.name,total=totals.get(p.id,0)) for p,c in pending])

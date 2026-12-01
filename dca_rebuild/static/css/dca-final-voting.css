@@ -51,3 +51,5 @@ html[data-theme="dark"] #dca-ballot{--ballot-paper:#14243a;--ballot-ink:#edf3fa;
  #dca-ballot .lf-ballot-grid{display:block;column-count:2;column-gap:14px;column-fill:balance;}
  #dca-ballot .lf-ballot-grid > .lf-ballot-category{display:inline-block;width:100%;vertical-align:top;break-inside:avoid;page-break-inside:avoid;margin:0 0 14px;}
 }
+
+#dca-ballot .lf-ballot-writein-field{padding:0 4px 7px 38px}#dca-ballot .lf-ballot-writein-field input{display:block;width:100%;min-width:0;border:1px solid var(--ballot-line)!important;border-radius:4px!important;padding:8px!important;background:var(--ballot-paper)!important;color:var(--ballot-ink)!important;font:inherit;font-size:.82rem!important;box-shadow:none!important}
