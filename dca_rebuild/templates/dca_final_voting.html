@@ -45,11 +45,11 @@
 <input type="radio" name="vote_{{ c.id }}" value="{{ p.id }}" id="candidate-{{ p.id }}" {% if not can_vote %}disabled{% endif %}>
 <label for="candidate-{{ p.id }}">{{ p.name }}</label>
 {% else %}<strong>{{ p.name }}</strong>{% endif %}
-{% if p.rank is not none %}<span class="lf-ballot-rank" aria-label="Rank {{ p.rank }}">{{ '#%s'|format(p.rank) }}</span>{% endif %}
+
 {% if released %}<span class="lf-ballot-total">{{ p.total }} votes</span>{% endif %}
 </div>
 {% set profile = vault_profile_url(p.name) if vault_profile_url is defined else none %}
-{% if profile or p.reason %}<div class="lf-ballot-extra">{% if profile %}<a class="lf-ballot-text" href="{{ profile }}" target="_blank" rel="noopener">View profile ↗</a>{% endif %}{% if p.reason %}<details class="lf-ballot-info"><summary>Nomination reason</summary><p>{{ p.reason }}</p></details>{% endif %}</div>{% endif %}
+{% if profile %}<div class="lf-ballot-extra"><a class="lf-ballot-text" href="{{ profile }}" target="_blank" rel="noopener">View profile ↗</a></div>{% endif %}
 </div>
 {% endfor %}
 {% if c.open and not c.runoff and not released %}

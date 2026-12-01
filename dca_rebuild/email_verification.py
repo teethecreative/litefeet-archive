@@ -336,9 +336,16 @@ def install_email_verification(app, session_factory, private_hash):
                 if _profile_for_path(requested_claim, session_factory) is None:
                     abort(404)
                 session[SESSION_RETURN_CLAIM] = requested_claim
+                if request.args.get("wall") is not None:
+                    session["return_to_profile_wall"] = request.args.get("wall") == "1"
+                elif not session.get(SESSION_CHALLENGE):
+                    session.pop("return_to_profile_wall", None)
+                session.pop("return_to_final_voting", None)
+                session.pop("return_to_awards_battle", None)
             elif not session.get(SESSION_CHALLENGE):
                 # A new generic nomination verification must not inherit an old claim.
                 session.pop(SESSION_RETURN_CLAIM, None)
+                session.pop("return_to_profile_wall", None)
         if request.method == "POST":
             supplied = request.form.get("csrf_token", "")
             if not supplied or not secrets.compare_digest(supplied, session[SESSION_CSRF]):
@@ -429,8 +436,9 @@ def install_email_verification(app, session_factory, private_hash):
                     destination = url_for("lfa_year", year=2026) + "#battle-day"
                 claim_path = _claim_return_path(session_factory)
                 session.pop(SESSION_RETURN_CLAIM, None)
+                return_to_wall = session.pop("return_to_profile_wall", False)
                 if claim_path:
-                    destination = url_for("vault_profile_claim", profile=claim_path)
+                    destination = claim_path + "?leave_message=1#wall" if return_to_wall else url_for("vault_profile_claim", profile=claim_path)
                 return finish_email_verification(session_factory, who, destination or url_for("dca_nominations_closed"))
             if session.pop("return_to_final_voting", False):
                 flash("Email verified. You can now vote.")
@@ -439,6 +447,10 @@ def install_email_verification(app, session_factory, private_hash):
                 return redirect(url_for("lfa_year", year=2026) + "#battle-day", code=303)
             claim_path = _claim_return_path(session_factory)
             session.pop(SESSION_RETURN_CLAIM, None)
+            return_to_wall = session.pop("return_to_profile_wall", False)
+            if claim_path and return_to_wall:
+                flash("Email verified. You can now leave a message.", "wall")
+                return redirect(claim_path + "?leave_message=1#wall", code=303)
             if claim_path:
                 flash("Email verified. You can now submit your profile claim.", "claim")
                 return redirect(url_for("vault_profile_claim", profile=claim_path), code=303)

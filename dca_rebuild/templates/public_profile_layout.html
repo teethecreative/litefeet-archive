@@ -4,6 +4,69 @@
 {% set presentation = vault_profile_presentation(profile) %}
 {% set has_multiple_roles = profile.badges|length > 1 %}
 {% set has_single_role_activity = profile.badges|length == 1 and not profile.is_team and profile.badges[0].key != 'dancer' and profile.badges[0].rows %}
+{% set claim_status = vault_profile_claim_status(profile) %}
+{% if claim_status not in ('claimed','owned_by_you') %}
+<main class="lfv-profile-page" id="profile">
+<style>
+#profile .lfv-locked-profile{max-width:520px;margin:28px auto 48px;padding:26px 22px;border:1px solid #8885;border-radius:10px;background:var(--card-bg,transparent);color:inherit;text-align:center}
+#profile .lfv-locked-profile h1{font-size:clamp(1.7rem,4vw,2.3rem)!important;line-height:1.2!important;margin:8px 0!important;color:inherit!important}
+#profile .lfv-locked-profile p{font-size:.9rem;line-height:1.5;margin:8px 0 16px}
+#profile .lfv-locked-symbol{width:38px;height:38px;margin:0 auto;display:block}
+#profile .lfv-locked-actions{display:grid;gap:0;text-align:left;border-top:1px solid #8885;margin-top:20px}
+#profile .lfv-locked-actions>a,#profile .lfv-locked-actions>button,#profile .lfv-locked-actions>details>summary{display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 0!important;background:transparent!important;color:inherit!important;border:0!important;border-bottom:1px solid #8885!important;border-radius:0!important;box-shadow:none!important;font:inherit!important;font-weight:650!important;text-align:left;text-decoration:none;cursor:pointer}
+#profile .lfv-locked-actions details{padding:0!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#profile .lfv-locked-actions form{padding:14px 0!important;background:transparent!important;border:0!important}
+#profile .lfv-locked-actions input,#profile .lfv-locked-actions textarea{width:100%;box-sizing:border-box}
+#profile .lfv-locked-actions .lfv-profile-wall-actions button{background:#143962!important;color:#fff!important;border-radius:6px!important;padding:10px 16px!important}
+#profile .lfv-locked-share-fallback{margin-top:12px;text-align:left}
+#profile .lfv-locked-share-fallback[hidden]{display:none!important}
+</style>
+<section class="lfv-locked-profile" aria-labelledby="locked-profile-title">
+  <svg class="lfv-locked-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" stroke-linecap="round"/></svg>
+  <h1 id="locked-profile-title">{{ profile.name }}</h1>
+  <p>This profile has not been claimed yet.</p>
+  {% if claim_status == 'pending' %}<p role="status">Your claim is awaiting review.</p>{% endif %}
+  {% for message in get_flashed_messages(category_filter=['wall']) %}<p role="status">{{ message }}</p>{% endfor %}
+  <div class="lfv-locked-actions">
+    <a href="{{ url_for('vault_profile_claim', profile=profile.href) }}">Claim this profile <span aria-hidden="true">→</span></a>
+    <details id="wall" {% if request.args.get('leave_message') == '1' %}open{% endif %}>
+      <summary>Leave a message <span aria-hidden="true">＋</span></summary>
+      {% set wall = vault_wall_view(profile) %}
+      {% if wall.can_post %}
+      <form class="lfv-profile-wall-composer" action="{{ url_for('vault_wall_post') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ wall.csrf }}">
+        <input type="hidden" name="profile_href" value="{{ profile.href }}">
+        <label for="lfv-wall-author">Display name</label>
+        <input id="lfv-wall-author" name="author_name" required minlength="2" maxlength="80" autocomplete="nickname">
+        <label for="lfv-wall-message">Message</label>
+        <textarea id="lfv-wall-message" name="message" required minlength="5" maxlength="2000" rows="3" placeholder="Leave a message for {{ profile.name }}…"></textarea>
+        <input type="text" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" class="lfv-wall-honeypot">
+        <div class="lfv-profile-wall-actions"><p>Messages are held for review before publication.</p><button type="submit">Send message</button></div>
+      </form>
+      {% else %}
+      <p>Verify your email to leave a message.</p>
+      <p><a href="{{ url_for('dca_verify_email',profile=profile.href,wall=1) }}">Verify email →</a></p>
+      {% endif %}
+    </details>
+    <button type="button" id="lfv-locked-share" data-profile-url="https://thelitefeetvault.com{{ profile.href }}">Send profile link <span aria-hidden="true">↗</span></button>
+  </div>
+  <div id="lfv-locked-share-fallback" class="lfv-locked-share-fallback" hidden><label for="lfv-locked-url">Profile link</label><input id="lfv-locked-url" readonly value="https://thelitefeetvault.com{{ profile.href }}"><p id="lfv-locked-share-status" role="status"></p></div>
+</section>
+</main>
+<script>
+(function(){
+ const wall=document.getElementById('wall');if(wall&&location.hash==='#wall')wall.open=true;
+ const button=document.getElementById('lfv-locked-share');if(!button)return;
+ button.addEventListener('click',async function(){
+  const url=button.dataset.profileUrl;
+  if(navigator.share){try{await navigator.share({title:document.title,url:url});return;}catch(err){if(err.name==='AbortError')return;}}
+  const fallback=document.getElementById('lfv-locked-share-fallback'),field=document.getElementById('lfv-locked-url'),status=document.getElementById('lfv-locked-share-status');
+  fallback.hidden=false;
+  try{await navigator.clipboard.writeText(url);status.textContent='Profile link copied.';}catch(err){field.focus();field.select();status.textContent='Copy the link to share this profile.';}
+ });
+})();
+</script>
+{% else %}
 <main class="lfv-profile-page" id="profile">
   <div class="lfv-profile-header">
     <h1>{{ profile.name }}</h1>
@@ -354,6 +417,7 @@
   </section>
   {% endif %}
 </main>
+{% endif %}
 <script>
 (function () {
   const root = document.querySelector('.lfv-profile-page');
