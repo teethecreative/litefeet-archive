@@ -45,3 +45,9 @@ html[data-theme="dark"] #dca-ballot{--ballot-paper:#14243a;--ballot-ink:#edf3fa;
 #dca-ballot .lf-ballot-sidebar ol{padding-left:17px;margin:0 0 10px}
 @media(max-width:1000px){#dca-ballot .lf-ballot-layout{grid-template-columns:minmax(0,1fr) 190px;gap:18px}}
 @media(max-width:760px){#dca-ballot{padding:20px 14px 40px!important}#dca-ballot .lf-ballot-layout{grid-template-columns:1fr}#dca-ballot .lf-ballot-grid{grid-template-columns:1fr}#dca-ballot .lf-ballot-auth,#dca-ballot .lf-ballot-submit{flex-wrap:wrap}#dca-ballot .lf-ballot-sidebar{margin-top:12px!important}}
+
+/* Masonry ballot: independent column heights, no empty grid row gaps. */
+@media(min-width:761px){
+ #dca-ballot .lf-ballot-grid{display:block;column-count:2;column-gap:14px;column-fill:balance;}
+ #dca-ballot .lf-ballot-grid > .lf-ballot-category{display:inline-block;width:100%;vertical-align:top;break-inside:avoid;page-break-inside:avoid;margin:0 0 14px;}
+}
