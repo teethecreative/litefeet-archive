@@ -30,10 +30,11 @@
   {% with messages = get_flashed_messages() %}{% for message in messages %}
     <p class="lf9e-message" role="status">{{ message }}</p>
   {% endfor %}{% endwith %}
-  <p class="lf9e-note">{{ nomination_schedule }}</p>
-  {% if closed %}<p role="status">Nominations are closed. Provisional standings remain available during review.</p>{% endif %}
+
   {% if results_view %}
+    <div class="lfv-dca-nomination-layout"><div class="lfv-dca-main">
     {% include "dca_nominee_standings.html" %}
+    </div><aside class="lfv-dca-rules-aside"><section class="lf9e-round-notice" aria-label="DCA deadlines"><h2>Deadlines</h2><p>{{ nomination_schedule }}</p><p>Final voting: December 1–31, 2026.</p>{% if closed %}<p>Nominations are closed.</p>{% endif %}</section>{% include "dca_eligibility_notice.html" %}</aside></div>
     </section>
   {% elif not identified %}
   <div class="lfv-dca-nomination-layout">
@@ -61,13 +62,14 @@
       <a class="lf9e-intro-results" href="{{ url_for('dca_nominations_closed', view='results') }}">View Standings</a>
     </section>
     <aside class="lfv-dca-rules-aside" aria-label="Nomination qualification update">
+      <section class="lf9e-round-notice" aria-label="DCA deadlines"><h2>Deadlines</h2><p>{{ nomination_schedule }}</p><p>Final voting: December 1–31, 2026.</p>{% if closed %}<p>Nominations are closed.</p>{% endif %}</section>
       {% include "dca_eligibility_notice.html" %}
     </aside>
   </div>
   {% else %}
     {% if selected %}
       {% set category = selected %}
-      <section class="lfv-dca-category-only" aria-labelledby="dca-category-title">
+      <div class="lfv-dca-nomination-layout"><div class="lfv-dca-main"><section class="lfv-dca-category-only" aria-labelledby="dca-category-title">
         <a class="lfv-dca-compact-link" href="{{ url_for('dca_nominations_closed') }}">← All categories</a>
         <h1 id="dca-category-title">{{ category.name }}</h1>
         <p>{{ category.description }}</p>
@@ -89,7 +91,7 @@
         {% elif category.remaining %}
           <p class="lfv-dca-modal-status">You can nominate again after this category's 24-hour cooldown.</p>
         {% endif %}
-      </section>
+      </section></div><aside class="lfv-dca-rules-aside"><section class="lf9e-round-notice" aria-label="DCA deadlines"><h2>Deadlines</h2><p>{{ nomination_schedule }}</p><p>Final voting: December 1–31, 2026.</p>{% if closed %}<p>Nominations are closed.</p>{% endif %}</section>{% include "dca_eligibility_notice.html" %}</aside></div>
     {% else %}
       <div class="lfv-dca-nomination-layout">
         <div class="lfv-dca-main">
@@ -109,7 +111,8 @@
           </section>
         </div>
         <aside class="lfv-dca-rules-aside" aria-label="Nomination qualification update">
-          {% include "dca_eligibility_notice.html" %}
+          <section class="lf9e-round-notice" aria-label="DCA deadlines"><h2>Deadlines</h2><p>{{ nomination_schedule }}</p><p>Final voting: December 1–31, 2026.</p>{% if closed %}<p>Nominations are closed.</p>{% endif %}</section>
+      {% include "dca_eligibility_notice.html" %}
           <p><a href="{{ url_for('dca_my_nomination_followups') }}">Check missing details →</a></p>
           <p><a href="{{ url_for('dca_nominations_closed', view='results') }}">View standings →</a></p>
         </aside>
