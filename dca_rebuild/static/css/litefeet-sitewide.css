@@ -186,3 +186,13 @@ html[data-theme="dark"].lfv-sitewide .lfv-menu-panel :is(a,button) {
 html[data-theme="dark"].lfv-sitewide .lfv-menu-panel :is(a:hover,a[aria-current="page"],button:hover) {
   color:var(--lfv-gold,#c9a127);
 }
+
+/* Public navigation must remain legible even before JS boots or if disabled. */
+nav.awards-global-nav:not([hidden]) {background:var(--lfv-navy,#0a2c5f);color:#fff;gap:12px;align-items:center;flex-wrap:wrap}
+nav.awards-global-nav:not([hidden]) .lfv-fallback-navigation {flex:1 1 350px;align-items:center;gap:8px 16px}
+nav.awards-global-nav:not([hidden]) .lfv-fallback-navigation :is(a,summary) {color:#fff!important;background:transparent!important;text-decoration:none;font-weight:700;line-height:1.4}
+nav.awards-global-nav:not([hidden]) .lfv-fallback-navigation a:is(:hover,:focus-visible),nav.awards-global-nav:not([hidden]) .lfv-fallback-navigation summary:is(:hover,:focus-visible){color:#f5d577!important;text-decoration:underline}
+nav.awards-global-nav:not([hidden]) .awards-brand{color:#f5d577!important;text-decoration:none}
+.lfv-shell #vault-account-entry,.awards-global-nav #vault-account-entry{color:#fff!important;text-decoration:none!important;white-space:nowrap;font-weight:700!important;font-size:.78rem!important;padding:8px 4px!important;min-height:36px}
+.lfv-shell #vault-account-entry:is(:hover,:focus-visible),.awards-global-nav #vault-account-entry:is(:hover,:focus-visible){color:#f5d577!important;text-decoration:underline!important}
+@media(max-width:420px){.lfv-shell-bar{gap:7px;padding-inline:12px}.lfv-shell-actions{gap:5px;flex-shrink:0}.lfv-shell-brand{font-size:.79rem!important;letter-spacing:.01em!important}.lfv-shell #vault-account-entry{font-size:.7rem!important;padding-inline:2px!important}.lfv-shell .lfv-nav-button{min-width:34px;min-height:36px;padding:6px}}

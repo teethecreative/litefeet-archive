@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import hashlib
 import secrets
 import json
+import re
 from urllib.parse import urlsplit
 from flask import g, request, render_template, redirect, abort, jsonify, session, url_for, flash, current_app
 from dca_rebuild.models import LedgerEra, BetaChangelog, VaultArchiveVerification, LockInCardRequest
@@ -146,6 +147,37 @@ def install_information_architecture(app, ns):
                     vault_upcoming_calendar=calendar, vault_calendar_page=calendar_page,
                     vault_site_updates=PUBLIC_SITE_UPDATES,
                     vault_updates=content['updates'], vault_eras=content['eras'], vault_contact=CONTACT)
+
+    @app.after_request
+    def normalize_public_navigation_assets(response):
+        # Public templates historically loaded their own copy of the same
+        # controller. Prefer the shared, versioned copy and discard duplicates.
+        # Admin workspaces retain their independent navigation.
+        if request.path.startswith("/admin") or response.direct_passthrough:
+            return response
+        if "text/html" not in (response.content_type or "").lower():
+            return response
+        html = response.get_data(as_text=True)
+        if 'class="awards-global-nav"' not in html:
+            return response
+        pattern = re.compile(r'<script\b[^>]*\bsrc=["\'][^"\']*/js/litefeet-sitewide\.js(?:\?[^"\']*)?["\'][^>]*>\s*</script>', re.I)
+        matches = list(pattern.finditer(html))
+        if len(matches) > 1:
+            preferred = next((match.group(0) for match in matches if "20261201-nav2" in match.group(0)), matches[0].group(0))
+            kept = False
+            def once(match):
+                nonlocal kept
+                if not kept and match.group(0) == preferred:
+                    kept = True
+                    return match.group(0)
+                return ""
+            html = pattern.sub(once, html)
+        # CSS is shared too; supply it for any future standalone public template
+        # that includes the navigation but omits the stylesheet.
+        if "/css/litefeet-sitewide.css" not in html:
+            html = re.sub(r"</head\s*>", lambda match: '<link rel="stylesheet" href="/static/css/litefeet-sitewide.css?v=20261201-nav2">' + match.group(0), html, count=1, flags=re.I)
+        response.set_data(html)
+        return response
 
     def section_page(page, **extra):
         return render_template('vault_section.html', section=page,

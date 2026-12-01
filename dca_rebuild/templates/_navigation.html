@@ -10,3 +10,5 @@
   </div>
 </nav>
 {% include "_site_chrome.html" %}
+{# Every public page using this partial receives the same navigation controller. #}
+<script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js', v='20261201-nav2') }}"></script>

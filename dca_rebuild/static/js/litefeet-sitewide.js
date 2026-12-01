@@ -131,8 +131,11 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
-/* Only for visitors explicitly opting in to anonymous page engagement. */
+/* Only for visitors explicitly opting in to anonymous page engagement.
+   A transitional template may include the shared asset twice; run once. */
 (function(){
+  if (window.__lfvEngagementInitialized) return;
+  window.__lfvEngagementInitialized = true;
   if (!document.body || document.body.classList.contains('ledger-admin')) return;
   if (/^\/(admin|analytics|privacy)(\/|$)/.test(location.pathname)) return;
   const cookies=Object.fromEntries(document.cookie.split('; ').filter(Boolean).map(part=>{
