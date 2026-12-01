@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 from dca_rebuild.seo import SITE_URL, card_key_for_path, metadata_for_path, path_for_card_key
 from dca_rebuild.social_cards import _font, _wrap, render_social_card
 
-VERSION = "20261114-page-share1"
+VERSION = "20261201-report1"
 ICON_LINK = re.compile(
     r'<link\b(?=[^>]*\brel\s*=\s*(["\'])(?:icon|shortcut\s+icon|apple-touch-icon)\1)[^>]*>',
     re.I,
@@ -126,7 +126,23 @@ def _social_markup(meta):
 
 
 SHARE_UI = """
-<div class="lfv-share-entry"><button type="button" id="lfv-share-open" aria-haspopup="dialog" aria-controls="lfv-share-dialog">Share this page</button></div>
+<div class="lfv-share-entry"><button type="button" id="lfv-report-open" aria-haspopup="dialog" aria-controls="lfv-report-dialog">Report a problem</button><button type="button" id="lfv-share-open" aria-haspopup="dialog" aria-controls="lfv-share-dialog">Share this page</button></div>
+<dialog id="lfv-report-dialog" aria-labelledby="lfv-report-title">
+  <div class="lfv-report-heading"><h2 id="lfv-report-title">Report a problem</h2><button type="button" id="lfv-report-close" aria-label="Close report">×</button></div>
+  <p>Tell us what went wrong. Your report is sent privately to the Vault administrators.</p>
+  <form id="lfv-report-form" action="/feedback/development" method="post">
+    <input type="hidden" name="csrf_token">
+    <input type="hidden" name="area" value="site">
+    <input type="hidden" name="page">
+    <div hidden aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <label for="lfv-report-summary">Problem summary</label>
+    <input id="lfv-report-summary" name="title" required minlength="3" maxlength="240">
+    <label for="lfv-report-details">What happened?</label>
+    <textarea id="lfv-report-details" name="details" required minlength="10" maxlength="2500" rows="5" placeholder="Describe the problem and what you expected to happen."></textarea>
+    <button type="submit" disabled>Send report</button>
+  </form>
+  <p id="lfv-report-status" role="status" aria-live="polite"></p>
+</dialog>
 <dialog class="lfv-share-dialog" id="lfv-share-dialog" aria-labelledby="lfv-share-title">
   <div class="lfv-share-heading">
     <div><p class="lfv-share-eyebrow">THE LITEFEET VAULT</p><h2 id="lfv-share-title">Share this page</h2></div>
@@ -252,6 +268,7 @@ def install_sharing(app):
             branding += "\n" + _social_markup(meta)
             branding += '\n<link rel="stylesheet" href="/static/css/vault-share.css?v=' + VERSION + '">'
             branding += '\n<script defer src="/static/js/vault-share.js?v=' + VERSION + '"></script>'
+            branding += '\n<script defer src="/static/js/vault-report.js?v=' + VERSION + '"></script>'
             html = re.sub(r"</body\s*>", lambda match: SHARE_UI + match.group(0), html,
                           count=1, flags=re.I)
         html = re.sub(r"</head\s*>", lambda match: branding + "\n" + match.group(0),

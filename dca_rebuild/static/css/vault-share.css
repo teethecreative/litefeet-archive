@@ -148,3 +148,19 @@
 .lfv-share-dialog .lfv-page-option:focus-within{outline:3px solid #d9ac47;outline-offset:1px}
 .lfv-share-dialog .lfv-share-actions button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:680px){.lfv-share-dialog .lfv-page-controls{padding:14px}.lfv-share-dialog .lfv-page-options{max-height:225px}}
+
+/* Compact secondary reporting action alongside the existing share control. */
+.lfv-share-entry{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap;max-width:calc(100vw - 24px)}
+.lfv-share-entry #lfv-report-open{background:#faf9f6!important;color:#071d3b!important;border:1px solid #aab6c2!important;box-shadow:0 4px 16px #071d3b24!important}
+#lfv-report-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:22px;border:1px solid #aab6c2;border-radius:12px;background:#faf9f6;color:#071d3b;box-shadow:0 14px 48px #071d3b55;font:15px/1.5 system-ui,sans-serif}
+#lfv-report-dialog::backdrop{background:#071d3b99}
+#lfv-report-dialog .lfv-report-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#lfv-report-title{margin:0;font-size:22px;color:#071d3b}
+#lfv-report-close{background:none!important;color:#071d3b!important;border:0!important;box-shadow:none!important;font-size:26px;padding:4px;cursor:pointer}
+#lfv-report-form{display:grid;gap:8px}
+#lfv-report-form[hidden]{display:none!important}
+#lfv-report-form input:not([type=hidden]),#lfv-report-form textarea{width:100%;box-sizing:border-box;background:#fff;color:#071d3b;border:1px solid #aab6c2;border-radius:6px;padding:10px;font:inherit}
+#lfv-report-form button{background:#071d3b!important;color:#fff!important;padding:10px;border-radius:7px;cursor:pointer}
+#lfv-report-form button:disabled{opacity:.5;cursor:wait}
+#lfv-report-status{font-size:13px;font-weight:600}
+@media(max-width:600px){.lfv-share-entry button{font-size:12px;padding:9px 10px}}

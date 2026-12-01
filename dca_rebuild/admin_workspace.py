@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 import secrets
 
-from flask import abort, flash, redirect, render_template, request, session, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import or_
 
 from dca_rebuild.models import (
@@ -216,9 +216,14 @@ def install_admin_workspace(app, ns):
     @app.route("/feedback/development", methods=["GET", "POST"],
                endpoint="vault_development_feedback_public")
     def public_feedback():
+        modal = request.headers.get("X-Vault-Report") == "1"
         if request.method == "GET":
             token = secrets.token_urlsafe(32)
             session["vault_development_feedback_csrf"] = token
+            if modal:
+                response = jsonify(csrf_token=token)
+                response.headers["Cache-Control"] = "private, no-store"
+                return response
             return render_template("vault_development_feedback.html", csrf_token=token)
         if request.content_length and request.content_length > 12000:
             abort(413)
@@ -243,9 +248,20 @@ def install_admin_workspace(app, ns):
             abort(400)
         if email and ("@" not in email or "." not in email.split("@")[-1]):
             abort(400)
+        if modal:
+            # Store only the public page path, not private query parameters.
+            page = (request.form.get("page") or "/").strip()[:400]
+            parsed = urlsplit(page)
+            if (not page.startswith("/") or page.startswith("//") or parsed.netloc
+                    or parsed.scheme or chr(92) in page or any(ord(c) < 32 for c in page)
+                    or parsed.path.startswith(("/admin", "/account", "/hosts/"))):
+                abort(400)
+            details = "Reported from: " + parsed.path + "\n\n" + details
         with ns["SessionLocal"].begin() as db:
             db.add(VaultDevelopmentFeedback(title=title, details=details,
                                             area=area, contact_email=email or None))
         session["vault_development_feedback_at"] = now.isoformat()
         session.pop("vault_development_feedback_csrf", None)
+        if modal:
+            return jsonify(ok=True, message="Report submitted. Thank you.")
         return render_template("vault_development_feedback.html", submitted=True), 200
