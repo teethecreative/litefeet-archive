@@ -53,3 +53,12 @@ html[data-theme="dark"] #dca-ballot{--ballot-paper:#14243a;--ballot-ink:#edf3fa;
 }
 
 #dca-ballot .lf-ballot-writein-field{padding:0 4px 7px 38px}#dca-ballot .lf-ballot-writein-field input{display:block;width:100%;min-width:0;border:1px solid var(--ballot-line)!important;border-radius:4px!important;padding:8px!important;background:var(--ballot-paper)!important;color:var(--ballot-ink)!important;font:inherit;font-size:.82rem!important;box-shadow:none!important}
+
+/* Ballot receipt: a normal voting state rather than an error page. */
+#dca-ballot .lf-ballot-receipt{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--ballot-paper);border:1px solid var(--ballot-line);border-radius:8px;padding:16px;margin:0 0 22px}
+#dca-ballot .lf-ballot-receipt-icon{width:25px;height:25px;color:var(--ballot-accent);align-self:start}
+#dca-ballot .lf-ballot-receipt h2{font-size:1rem!important;line-height:1.3;margin:0 0 4px!important;color:inherit}
+#dca-ballot .lf-ballot-receipt p{margin:0;font-size:.84rem}
+#dca-ballot .lf-ballot-next{display:grid;gap:4px;border-left:1px solid var(--ballot-line);padding-left:16px;font-size:.72rem;color:var(--ballot-muted)}
+#dca-ballot .lf-ballot-next strong{font-size:1.25rem;color:var(--ballot-ink);font-variant-numeric:tabular-nums;line-height:1.2}
+@media(max-width:600px){#dca-ballot .lf-ballot-receipt{grid-template-columns:28px minmax(0,1fr)}#dca-ballot .lf-ballot-next{grid-column:2;border-left:0;border-top:1px solid var(--ballot-line);padding:10px 0 0}}

@@ -4,6 +4,8 @@ from zoneinfo import ZoneInfo
 import secrets
 import random
 import unicodedata
+from math import ceil
+from werkzeug.exceptions import HTTPException
 from collections import defaultdict
 from flask import abort, flash, redirect, render_template, request, session, url_for, Response
 from sqlalchemy import Column, Integer, String, DateTime, Boolean, Text, UniqueConstraint, func
@@ -171,11 +173,26 @@ def install_final_voting(app,ns):
         return verified_nominator_hash() if verification_enabled() else None
     @app.route("/awards/dancers-choice/2026/voting",methods=["GET","POST"])
     def dca_final_voting():
+        try:
+            return ballot_response()
+        except HTTPException as exc:
+            if request.method!="POST" or exc.code not in (400,403,409):raise
+            # The transaction has rolled back before handling the failed POST.
+            if exc.code==403:
+                flash("Verify your email to continue voting.","ballot_notice")
+            elif exc.code==409:
+                flash("This ballot could not be submitted. Check your voting status below.","ballot_notice")
+            else:
+                message=exc.description if exc.description in ("Closed category.","Invalid finalist.","Select at least one nominee.","Runoffs are restricted to tied finalists.","Enter a valid write-in name of 1–100 characters.","This nominee is not eligible.","This nominee is not eligible for Best Footwork.") else "Your ballot could not be submitted. Please review your selections and try again."
+                flash(message,"ballot_notice")
+            return redirect(url_for("dca_final_voting"),code=303)
+    def ballot_response():
         t=now();who=identity()
         with factory.begin() as db:
             e=prepare(db,t)
+            t=now()
             gate=db.get(Gate,who) if who else None
-            remaining=max(0,int((gate.next_at-t).total_seconds())) if gate else 0
+            remaining=max(0,ceil((gate.next_at-t).total_seconds())) if gate else 0
             if request.method=="POST":
                 validate()
                 if not who:abort(403)
@@ -199,12 +216,12 @@ def install_final_voting(app,ns):
                     selected.append((c,p))
                 if not selected:abort(400,"Select at least one nominee.")
                 # The election row lock serializes ballot validation on PostgreSQL.
-                stmt=insert_for(db,Gate).values(voter=who,next_at=t+timedelta(hours=24))
-                changed=db.execute(stmt.on_conflict_do_update(index_elements=["voter"],set_={"next_at":t+timedelta(hours=24)},where=Gate.next_at<=t))
-                if changed.rowcount!=1:abort(409,"You already submitted a ballot within the last 24 hours.")
+                stmt=insert_for(db,Gate.__table__).values(voter=who,next_at=t+timedelta(hours=24))
+                claim=stmt.on_conflict_do_update(index_elements=["voter"],set_={"next_at":t+timedelta(hours=24)},where=Gate.next_at<=t).returning(Gate.__table__.c.voter)
+                if db.execute(claim).scalar_one_or_none()!=who:abort(409,"You already submitted a ballot within the last 24 hours.")
                 b=Ballot(voter=who,submitted_at=t);db.add(b);db.flush()
                 for c,p in selected:db.add(Vote(ballot_id=b.id,category_id=c.id,candidate_id=p.id,round=c.runoff_round))
-                flash("Ballot submitted. Your selections are final. Return in 24 hours.")
+                flash("Your ballot was submitted successfully.","ballot_success")
                 return redirect(url_for("dca_final_voting"),code=303)
             cats=rows(db,e,t)
             visible=t<END or e.released

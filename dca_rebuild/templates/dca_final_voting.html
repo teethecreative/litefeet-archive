@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/dca.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/litefeet-sitewide.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/lfv-editorial-v2.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-final-voting.css',v='20261201-private-writein') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-final-voting.css',v='20261201-ballot-status') }}">
 </head>
 <body>{% include "_navigation.html" %}
 <main id="dca-ballot" class="lf-ballot-page">
@@ -16,12 +16,18 @@
 <h1>{{ 'Official Results' if released else 'Official Ballot' }}</h1>
 <p>{{ 'The community has spoken.' if released else 'Choose one nominee in each category you wish to vote for.' }}</p>
 </header>
-{% for message in get_flashed_messages() %}<p class="lf-ballot-status" role="status">{{ message }}</p>{% endfor %}
+{% for kind,message in get_flashed_messages(with_categories=true) %}{% if kind != 'ballot_success' and not (kind == 'ballot_notice' and remaining and not released) %}<p class="lf-ballot-status" role="status">{{ message }}</p>{% endif %}{% endfor %}
 {% if paused %}<p class="lf-ballot-status">Voting is temporarily paused.</p>{% endif %}
 {% if not released and not visible %}<p class="lf-ballot-status">Regular voting has ended. Standings will return when results are released.</p>{% endif %}
 {% if not verified and not released and not paused and available %}
 <div class="lf-ballot-auth"><span><strong>Ready to vote?</strong> Verify your email to submit a ballot.</span>{% if verification_available %}<a class="lf-ballot-primary" href="{{ url_for('dca_verify_email', final_voting=1) }}">Verify email</a>{% else %}<span>Email verification is currently unavailable.</span>{% endif %}</div>
-{% elif remaining and not released %}<p class="lf-ballot-status">Your next ballot opens in <strong id="remaining" data-seconds="{{ remaining }}">{{ remaining // 3600 }}h {{ (remaining % 3600) // 60 }}m</strong>.</p>{% endif %}
+{% elif remaining and not released %}
+<div class="lf-ballot-receipt" role="status">
+  <svg class="lf-ballot-receipt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div><h2>Ballot received</h2><p>You've already voted within the last 24 hours. Your selections are saved.</p></div>
+  <div class="lf-ballot-next"><span>Next ballot opens in</span><strong id="remaining" data-seconds="{{ remaining }}">{{ remaining // 3600 }}h {{ (remaining % 3600) // 60 }}m</strong><span>You can still view the standings below.</span></div>
+</div>
+{% endif %}
 <div class="lf-ballot-layout">
 <form method="post" id="final-ballot">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -71,6 +77,6 @@
 </div>
 </main>
 {% include "_footer.html" %}
-<script defer src="{{ url_for('static',filename='js/dca-final-voting.js',v='20261201-private-writein') }}"></script>
+<script defer src="{{ url_for('static',filename='js/dca-final-voting.js',v='20261201-ballot-status') }}"></script>
 <script defer src="{{ url_for('static',filename='js/litefeet-sitewide.js') }}"></script>
 </body></html>
