@@ -3,17 +3,26 @@
 #vault-account-dialog::backdrop{background:#0008}
 #vault-account-dialog h2{margin:0 0 12px;font-size:1.5rem}
 #vault-account-dialog form{display:grid;gap:12px;margin:16px 0}
-#vault-account-dialog input[type=email]{width:100%;box-sizing:border-box;padding:10px}
+#vault-account-dialog input:not([type=checkbox]):not([type=hidden]){width:100%;box-sizing:border-box;padding:10px}
 #vault-account-dialog .vault-remember{display:flex;align-items:center;gap:8px;font-size:.85rem;text-transform:none}
 #vault-account-dialog .vault-account-close{float:right;background:none;color:inherit;border:0;padding:4px;cursor:pointer;font-size:1.3rem}
 #vault-account-entry{background:none!important;border:0!important;color:inherit!important;box-shadow:none!important;text-decoration:underline;cursor:pointer;padding:6px;font:inherit}
+#vault-account-step main{width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+#vault-account-step h1{font-size:1.5rem!important;margin:0 0 12px}
+#vault-account-step section{margin:12px 0;padding:0;border:0;background:none;box-shadow:none}
+#vault-account-feedback{font-size:.9rem;margin:12px 0}
+#vault-account-dialog button:disabled{opacity:.6;cursor:wait}
 </style>
 {% if account_verified %}
-<a id="vault-account-entry" href="{{ url_for('vault_account') }}">Account</a>
+<button id="vault-account-entry" type="button" data-verified="1" data-account-url="{{ url_for('vault_account') }}">Account</button>
 {% else %}
 <button id="vault-account-entry" type="button">Verify / Log in</button>
-<dialog id="vault-account-dialog" aria-labelledby="vault-account-title">
+{% endif %}
+<dialog id="vault-account-dialog" aria-label="The LiteFeet Vault account">
 <button class="vault-account-close" type="button" aria-label="Close">×</button>
+<p id="vault-account-feedback" role="status" aria-live="polite" hidden></p>
+<div id="vault-account-step">
+{% if not account_verified %}
 <h2 id="vault-account-title">Welcome to the Vault</h2>
 <p>Browse freely. Verify your email to vote, post, and contribute.</p>
 <form method="post" action="{{ url_for('dca_verify_email') }}" data-vault-auth>
@@ -28,6 +37,7 @@
 </form>
 <p><a href="{{ url_for('vault_account_login', next=account_next) }}">Log in with a password</a></p>
 <button class="vault-account-later" type="button">Continue browsing</button>
-</dialog>
 {% endif %}
-<script defer src="{{ url_for('static', filename='js/vault-accounts.js', v='20261201') }}"></script>
+</div>
+</dialog>
+<script defer src="{{ url_for('static', filename='js/vault-accounts.js', v='20261201-modal3') }}"></script>

@@ -209,6 +209,29 @@ def install_sitewide_accounts(app, factory, private_hash):
         return redirect(verify_url, code=303)
 
     @app.after_request
+    def vault_modal_auth_response(response):
+        # Preserve the existing verified-email, CSRF and password logic.
+        # Modal clients consume local redirects as data instead of navigating.
+        auth_paths = {"/account", "/account/login", "/account/setup",
+                      "/account/reset", "/account/logout",
+                      "/awards/dancers-choice/verify-email"}
+        if request.headers.get("X-Vault-Modal") != "1" or request.path not in auth_paths:
+            return response
+        if 300 <= response.status_code < 400 and response.headers.get("Location"):
+            destination = response.headers["Location"]
+            parsed = urlsplit(destination)
+            if parsed.scheme or parsed.netloc or not destination.startswith("/") or destination.startswith("//"):
+                result = jsonify(error="Unable to continue. Please try again.")
+                result.status_code = 400
+            else:
+                result = jsonify(next=destination, complete=parsed.path not in auth_paths,
+                                 verified=bool(verified_nominator_hash()))
+            result.headers["Cache-Control"] = "private, no-store"
+            result.headers["X-Robots-Tag"] = "noindex, nofollow"
+            return result
+        return response
+
+    @app.after_request
     def vault_account_prompt(response):
         if request.path.startswith("/account") or request.path == "/awards/dancers-choice/verify-email":
             response.headers["Cache-Control"] = "private, no-store"
