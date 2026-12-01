@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/admin-workspace.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/admin-dca-workspace.css') }}">
 </head><body class="ledger-admin">{% include "_admin_navigation.html" %}
-<main class="lfv-admin-workspace lfv-dca-admin">
+<main class="lfv-admin-workspace lfv-dca-admin"><p><a href="{{ url_for('admin_final_voting') }}">Final voting management →</a></p>
 <nav class="lfv-dca-breadcrumb" aria-label="Admin location"><a href="{{ url_for('admin_dashboard') }}">Admin Overview</a><span aria-hidden="true"> / </span><a href="{{ url_for('admin_dca_workspace') }}">DCA 2026</a></nav>
 <header class="lfv-admin-workspace-head">
 <p class="lfv-admin-overline">AWARDS / DANCER'S CHOICE / 2026</p>

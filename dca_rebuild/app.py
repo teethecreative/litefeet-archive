@@ -2424,7 +2424,7 @@ def admin_dca_nomination_participant_emails():
 @app.route("/awards")
 def awards_home():
     # Take visitors directly into the active DCA nomination experience.
-    return redirect(url_for("dca_nominations_closed"), code=302)
+    return redirect(url_for("dca_final_voting"), code=302)
 
 
 @app.route("/awards/dancers-choice/2026")
@@ -5370,3 +5370,7 @@ install_profile_owner_editor(app, SessionLocal, admin_login_required)
 # Readable public aliases; existing record, submission and admin routes persist.
 from dca_rebuild.public_urls import install_clean_public_urls
 install_clean_public_urls(app, SessionLocal)
+
+
+from dca_rebuild.final_voting import install_final_voting
+install_final_voting(app, globals())

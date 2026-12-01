@@ -308,6 +308,8 @@ def install_email_verification(app, session_factory, private_hash):
             abort(404)
         session.setdefault(SESSION_CSRF, secrets.token_urlsafe(32))
         if request.method == "GET":
+            if request.args.get("final_voting") == "1":
+                session["return_to_final_voting"] = True
             if request.args.get("awards_battle") == "1":
                 session["return_to_awards_battle"] = True
             requested_claim = request.args.get("profile")
@@ -395,6 +397,9 @@ def install_email_verification(app, session_factory, private_hash):
             start_site_session(request.form.get("timezone") or session.get(SESSION_TIMEZONE))
             session["lf9e_recent_hash"] = who
             session["lf9e_reminder_hash"] = who
+            if session.pop("return_to_final_voting", False):
+                flash("Email verified. You can now vote.")
+                return redirect(url_for("dca_final_voting"), code=303)
             if session.pop("return_to_awards_battle", False):
                 return redirect(url_for("vault_archive_record", slug="litefeet-awards-battle-day-2026"), code=303)
             claim_path = _claim_return_path(session_factory)
