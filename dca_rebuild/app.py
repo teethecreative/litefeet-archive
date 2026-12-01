@@ -5389,3 +5389,8 @@ install_clean_public_urls(app, SessionLocal)
 
 from dca_rebuild.final_voting import install_final_voting
 install_final_voting(app, globals())
+
+# Use the existing verified mailbox identity for sitewide participation.
+if os.environ.get("DCA_2026_VERIFIED_EMAIL_ENABLED") == "true":
+    from dca_rebuild.sitewide_accounts import install_sitewide_accounts
+    install_sitewide_accounts(app, SessionLocal, private_hash)

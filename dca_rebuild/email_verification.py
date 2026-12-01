@@ -31,6 +31,9 @@ SESSION_TIMEZONE = "lf9e_local_timezone"
 SESSION_LOCAL_DAY = "lf9e_local_verification_day"
 SESSION_CSRF = "lfv_verify_csrf"
 SESSION_RETURN_CLAIM = "lfv_verify_return_profile_claim"
+SESSION_REMEMBER_UNTIL = "lfv_remember_until"
+SESSION_CODE_AUTH_AT = "lfv_code_auth_at"
+REMEMBER_SECONDS = 14 * 24 * 60 * 60
 VALIDITY = timedelta(minutes=10)
 MAX_ATTEMPTS = 5
 MAX_EMAILS_PER_HOUR = 5
@@ -93,6 +96,15 @@ def logout_site_session_at_midnight():
     verified email marker. Database nomination entries and the independent
     rolling 24-hour cooldown are untouched.
     """
+    until = session.get(SESSION_REMEMBER_UNTIL)
+    if until is not None:
+        if (isinstance(until, int) and int(time.time()) < until
+                and session.get(SESSION_VERIFIED)
+                and not session.get("ledger_admin_authenticated")
+                and not session.get("vault_host_account_id")):
+            return False
+        session.clear()
+        return True
     identity_keys = (
         SESSION_VERIFIED, SESSION_CHALLENGE,
         "lf9e_recent_hash", "lf9e_reminder_hash",
@@ -232,6 +244,9 @@ def begin_verification(app, session_factory, email, network="", timezone_name=No
     session.pop("lf9e_reminder_hash", None)
     session.pop(SESSION_VERIFIED, None)
     session.pop(SESSION_VERIFIED_AT, None)
+    session.pop(SESSION_REMEMBER_UNTIL, None)
+    session.pop(SESSION_CODE_AUTH_AT, None)
+    session.permanent = False
     session.pop(SESSION_TIMEZONE, None)
     session.pop(SESSION_LOCAL_DAY, None)
     session.pop(SESSION_CHALLENGE, None)
@@ -308,6 +323,9 @@ def install_email_verification(app, session_factory, private_hash):
             abort(404)
         session.setdefault(SESSION_CSRF, secrets.token_urlsafe(32))
         if request.method == "GET":
+            if current_app.config.get("VAULT_SITEWIDE_ACCOUNTS") and request.args.get("next"):
+                from dca_rebuild.sitewide_accounts import safe_return
+                session["lfv_account_return"] = safe_return(request.args.get("next"))
             if request.args.get("final_voting") == "1":
                 session["return_to_final_voting"] = True
             if request.args.get("awards_battle") == "1":
@@ -327,6 +345,11 @@ def install_email_verification(app, session_factory, private_hash):
                 abort(400, "This form expired. Refresh and try again.")
             action = request.form.get("action", "verify")
             if action == "send":
+                if current_app.config.get("VAULT_SITEWIDE_ACCOUNTS"):
+                    from dca_rebuild.sitewide_accounts import safe_return
+                    if request.form.get("next"):
+                        session["lfv_account_return"] = safe_return(request.form.get("next"))
+                    session["lfv_remember_requested"] = request.form.get("remember") == "1"
                 return begin_verification(
                     app, session_factory, request.form.get("email", ""),
                     request.remote_addr or "",
@@ -397,6 +420,18 @@ def install_email_verification(app, session_factory, private_hash):
             start_site_session(request.form.get("timezone") or session.get(SESSION_TIMEZONE))
             session["lf9e_recent_hash"] = who
             session["lf9e_reminder_hash"] = who
+            if current_app.config.get("VAULT_SITEWIDE_ACCOUNTS"):
+                from dca_rebuild.sitewide_accounts import finish_email_verification
+                destination = session.pop("lfv_account_return", None)
+                if session.pop("return_to_final_voting", False):
+                    destination = url_for("dca_final_voting")
+                if session.pop("return_to_awards_battle", False):
+                    destination = url_for("lfa_year", year=2026) + "#battle-day"
+                claim_path = _claim_return_path(session_factory)
+                session.pop(SESSION_RETURN_CLAIM, None)
+                if claim_path:
+                    destination = url_for("vault_profile_claim", profile=claim_path)
+                return finish_email_verification(session_factory, who, destination or url_for("dca_nominations_closed"))
             if session.pop("return_to_final_voting", False):
                 flash("Email verified. You can now vote.")
                 return redirect(url_for("dca_final_voting"), code=303)

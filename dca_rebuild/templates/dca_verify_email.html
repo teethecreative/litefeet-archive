@@ -12,7 +12,7 @@
 <body>
 {% include "_navigation.html" %}
 <main class="lfv-nom-followup-page">
-<p class="lfv-nom-followup-kicker">{{ 'The LiteFeet Vault · Profile Claim' if claim_profile_href else "Dancer's Choice Awards 2026" }}</p>
+<p class="lfv-nom-followup-kicker">The LiteFeet Vault</p>
 <h1>Verify your email</h1>
 {% with messages = get_flashed_messages() %}{% for message in messages %}
 <p class="lf9e-message" role="status">{{ message }}</p>
@@ -26,6 +26,7 @@
 <input type="hidden" name="action" value="verify">
 <label for="verify-code">6-Digit Code</label>
 <input id="verify-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+{% if config.get('VAULT_SITEWIDE_ACCOUNTS') %}<label style="display:flex;gap:8px;align-items:center;text-transform:none"><input type="checkbox" name="remember" value="1" {% if session.get('lfv_remember_requested') %}checked{% endif %}> Remember me on this browser for 14 days</label><input type="hidden" name="remember_present" value="1">{% endif %}
 <button class="lfv-nom-followup-submit" type="submit">Verify &amp; Continue</button>
 </form>
 <form method="post">
@@ -44,11 +45,15 @@
 <input type="hidden" name="action" value="send">
 <label for="verify-email-address">Email address</label>
 <input id="verify-email-address" name="email" type="email" maxlength="254" autocomplete="email" required autofocus>
+{% if config.get('VAULT_SITEWIDE_ACCOUNTS') %}<label style="display:flex;gap:8px;align-items:center;text-transform:none"><input type="checkbox" name="remember" value="1"> Remember me on this browser for 14 days</label>{% endif %}
 <button class="lfv-nom-followup-submit" type="submit">Send Code</button>
 </form>
 </section>
 {% endif %}
-{% if claim_profile_href %}
+{% if config.get('VAULT_SITEWIDE_ACCOUNTS') %}
+<p><a href="{{ url_for('vault_account_login', next=session.get('lfv_account_return', '/')) }}">Log in with a password instead</a></p>
+<p><a href="{{ session.get('lfv_account_return', '/') }}">Continue browsing</a></p>
+{% elif claim_profile_href %}
 <p><a href="{{ url_for('vault_profile_claim', profile=claim_profile_href) }}">Return to profile claim</a></p>
 {% else %}
 <p><a href="{{ url_for('dca_nominations_closed') }}">Return to nominations</a></p>
