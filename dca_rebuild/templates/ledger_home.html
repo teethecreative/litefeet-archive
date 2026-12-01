@@ -195,10 +195,19 @@
     {% endif %}
 
     <article class="lfv-home-compact-card lfv-home-compact-card--dca" id="recognition" aria-labelledby="awards-title">
-      <div class="lfv-home-card-label"><span>DANCER’S CHOICE AWARDS</span><span>2026</span></div>
+      <div class="lfv-home-card-label"><span>DANCER’S CHOICE AWARDS</span><span>{{ '2026 RESULTS' if dca_final_released else '2026 VOTING' }}</span></div>
       <h2 id="awards-title">Dancer’s Choice Awards 2026</h2>
       <p>{% if dca_final_open %}<strong>Voting Now Open</strong> · December 1–31{% elif dca_final_released %}Official results are available.{% else %}Dancer’s Choice Awards · Final voting{% endif %}</p>
-      {% if dca_final_leaders %}<div class="lfv-home-dca-latest"><h3>Category Leaders</h3><ul>{% for leader in dca_final_leaders %}<li><span class="lfv-home-dca-category">{{ leader.category }}</span><strong class="lfv-home-dca-nominee">{{ leader.name }}</strong></li>{% endfor %}</ul></div>{% endif %}
+      {% if dca_final_leaders %}
+      <ul class="lfv-home-winners-preview" aria-label="DCA category leaders">
+        {% for leader in dca_final_leaders %}
+        <li>
+          <span class="lfv-home-winner-category">{{ leader.category }}</span>
+          <strong class="lfv-home-winner-name">{{ leader.name }}</strong>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
       <a class="lfv-home-card-action" href="{{ url_for('dca_final_voting') }}">{{ 'View official results' if dca_final_released else 'Go to voting' }} <span aria-hidden="true">→</span></a>
     </article>
 
