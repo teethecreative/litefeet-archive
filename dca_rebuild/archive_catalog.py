@@ -268,12 +268,16 @@ def all_records():
         "battles": [
             {"section": "One round · 1v1", "items": ["Tay Millz vs Boy Q"]},
             {"section": "Two rounds · 1v2", "items": ["Flii Boogiie vs King K & Eloise"]},
+            {"section": "Main event · Three rounds", "items": ["XO Wavy vs E Solo"]},
+            {"section": "Two rounds · 1v1", "items": ["Moon Lite vs D Rillz"]},
+            {"section": "Bad One Battle", "items": ["Mario Magoo vs P Rockz"]},
         ],
     }, "flyers")
     battle_day.update(
         source_url="https://www.instagram.com/p/DecJMjIOd2z/",
-        description="Two reported unjudged battles from Awards Weekend. Eloise’s dance name is still to be confirmed.",
-        reported_unjudged=[label for group in battle_day["battles"] for label in group["items"]],
+        description="Battle Day at the 5th Annual LiteFeet Awards Weekend.",
+        reported_unjudged=[label for group in battle_day["battles"] for label in group["items"] if label != "Mario Magoo vs P Rockz"],
+        reported_not_held=["Mario Magoo vs P Rockz"],
     )
     entries.append(battle_day)
     slugs = [e["slug"] for e in entries]

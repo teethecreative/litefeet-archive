@@ -83,7 +83,6 @@
   </nav>
   {% if year == 2026 and winners_2026 %}
     {% include "lfa_results_section.html" %}
-  {% if battle_groups %}{% include "_event_battles.html" %}{% endif %}
   {% else %}
   <section class="lfa-archive-pending">
     <p class="lfa-eyebrow">{{ year }} / HISTORICAL ARCHIVE</p>
@@ -92,6 +91,7 @@
     <a href="{{ url_for('lfa_year', year=2026) }}">Browse the 2026 results <span aria-hidden="true">→</span></a>
   </section>
   {% endif %}
+  {% if year == 2026 and battle_groups %}{% include "_event_battles.html" %}{% endif %}
 </main>
 {% endif %}
 

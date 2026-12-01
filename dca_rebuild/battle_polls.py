@@ -75,6 +75,8 @@ def find_matchup(record, key, added_battles=None):
 def _battle_status(record, matchup, outcome):
     if outcome and outcome.event_slug == record["slug"]:
         return outcome.occurred, outcome.result
+    if matchup["label"] in record.get("reported_not_held", ()) and not matchup.get("added"):
+        return "did_not_happen", "unknown"
     if matchup["label"] in record.get("reported_unjudged", ()) and not matchup.get("added"):
         return "happened", "unjudged"
     return "unconfirmed", "unknown"
@@ -143,6 +145,10 @@ def build_battle_rows(record, factory, voter_hash=None):
             item["percent_a"] = round(item["votes_a"] * 100 / item["total_votes"]) if item["total_votes"] else 0
             item["percent_b"] = 100 - item["percent_a"] if item["total_votes"] else 0
             item["already_voted"] = item["key"] in already_voted
+    if record["slug"] == "litefeet-awards-battle-day-2026":
+        order = {"Main event · Three rounds": 0, "Two rounds · 1v1": 1, "Bad One Battle": 2,
+                 "One round · 1v1": 3, "Two rounds · 1v2": 4}
+        groups.sort(key=lambda group: order.get(group["section"], 5))
     return groups
 
 
