@@ -59,6 +59,8 @@ html body.ledger-admin main.lfv-claim-admin .claim-actions button{padding:8px 0!
 <li class="claim-row">
 <div class="claim-person">
 <p><a class="claim-link" href="{{ claim.profile_href }}"><strong>{{ claim.profile_href.rstrip('/').split('/')[-1]|replace('-', ' ')|replace('_', ' ')|title }}</strong></a></p>
+{% if claim.identity %}<p>{{ claim.identity.first_name }} {{ claim.identity.last_name }}</p>{% endif %}
+<p class="claim-meta">{{ claim.email }}</p>
 <p class="claim-meta">{{ claim.relationship|replace('_',' ')|title }} · {{ claim.masked_email }}</p>
 <p class="claim-meta"><time datetime="{{ claim.created_at.isoformat() }}">{{ claim.created_at.strftime('%b %d, %Y') }}</time></p>
 </div>
