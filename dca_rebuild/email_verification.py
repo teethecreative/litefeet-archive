@@ -401,7 +401,7 @@ def install_email_verification(app, session_factory, private_hash):
                 flash("Email verified. You can now vote.")
                 return redirect(url_for("dca_final_voting"), code=303)
             if session.pop("return_to_awards_battle", False):
-                return redirect(url_for("vault_archive_record", slug="litefeet-awards-battle-day-2026"), code=303)
+                return redirect(url_for("lfa_year", year=2026) + "#battle-day", code=303)
             claim_path = _claim_return_path(session_factory)
             session.pop(SESSION_RETURN_CLAIM, None)
             if claim_path:

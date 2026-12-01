@@ -178,7 +178,8 @@ def install_battle_polls(app, ns):
             except IntegrityError:
                 abort(409, "You have already voted in this battle")
         flash("Your community vote was recorded. The official battle result is unchanged.", "battle")
-        return redirect(url_for("vault_archive_record", slug=slug) + "#battle-" + battle_key[:12], code=303)
+        destination = url_for("lfa_year", year=2026) if slug == "litefeet-awards-battle-day-2026" else url_for("vault_archive_record", slug=slug)
+        return redirect(destination + "#battle-" + battle_key[:12], code=303)
 
     @app.post("/admin/archive/records/<slug>/battles/<battle_key>/outcome",
               endpoint="vault_battle_outcome")

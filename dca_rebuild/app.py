@@ -2478,6 +2478,19 @@ def _lfa_2026_results():
         ]
 
 
+def _lfa_battle_context():
+    from dca_rebuild.archive_catalog import find_record
+    from dca_rebuild.battle_polls import build_battle_rows
+    from dca_rebuild.email_verification import verified_nominator_hash
+    import secrets
+    record = find_record("litefeet-awards-battle-day-2026")
+    identity = verified_nominator_hash()
+    session.setdefault("vault_archive_csrf", secrets.token_urlsafe(32))
+    return dict(record=record, battle_groups=build_battle_rows(record, SessionLocal, identity),
+                battle_poll_verified=bool(identity), battle_poll_admin=False,
+                archive_csrf=session["vault_archive_csrf"])
+
+
 @app.route("/awards/litefeet-awards/<int:year>")
 def lfa_year(year):
     if year not in {2023, 2024, 2025, 2026}:
@@ -2492,6 +2505,7 @@ def lfa_year(year):
         year=year,
         winners_2026=_lfa_2026_results() if year == 2026 else [],
         lfa_year_page=True,
+        **(_lfa_battle_context() if year == 2026 else {}),
     )
 
 # ============================================================
@@ -2504,6 +2518,7 @@ def lfa_home():
         "lfa_home.html",
         winners_2026=_lfa_2026_results(),
         lfa_year_page=False,
+        **_lfa_battle_context(),
     )
 
 

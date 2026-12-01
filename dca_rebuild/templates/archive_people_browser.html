@@ -1,7 +1,5 @@
 <header class="lfv-archive-intro"><p class="vault-kicker">PEOPLE &amp; TEAMS</p><h1>People &amp; Teams</h1></header>
-<section class="lfv-people-cloud-section" aria-labelledby="people-cloud-title">
-  <div class="lfv-people-cloud-heading"><h2 id="people-cloud-title">ACTIVE IN THE LAST 7 DAYS</h2></div>
-  <p class="lfv-people-activity-intro">Recent nominations, profile searches, confirmed battles, visits, and approved Wall posts.</p>
+<section class="lfv-people-cloud-section" aria-label="Recently active people and teams">
   {% if people_cloud %}
   <nav class="lfv-people-wordcloud" aria-label="Recently active people and teams">
     {% for person in people_cloud %}
@@ -17,9 +15,8 @@
 <section class="lfv-archive-index" id="records" data-archive-browser data-timeline="0" aria-labelledby="archive-list-title">
   <div class="lfv-archive-list-head"><h2 id="archive-list-title">SEARCH PEOPLE &amp; TEAMS</h2></div>
   <form class="lfv-archive-filter" action="{{ url_for('vault_archive_people') }}" method="get" role="search" data-archive-filter>
-    <label for="archive-search-input">SEARCH PEOPLE &amp; TEAMS</label>
     <div class="lfv-archive-searchline">
-      <input type="search" id="archive-search-input" name="q" value="{{ request.args.get('q','') }}" maxlength="120" placeholder="SEARCH DANCERS AND TEAMS…" required>
+      <input type="search" id="archive-search-input" aria-label="Search people and teams" name="q" value="{{ request.args.get('q','') }}" maxlength="120" placeholder="SEARCH DANCERS AND TEAMS…" required>
       <input type="hidden" name="collection" value="people">
       <button type="submit">SEARCH</button>
     </div>

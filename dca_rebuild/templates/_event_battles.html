@@ -1,0 +1,76 @@
+<style>
+.lfv-review-battles .lfv-battle-list{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;padding:0!important;list-style:none}
+.lfv-review-battles .lfv-battle-line{display:flex!important;flex-direction:column;align-items:stretch!important;gap:10px;padding:16px!important;border:1px solid currentColor;border-radius:8px;min-width:0}
+.lfv-review-battles .lfv-battle-name{font-size:1.1rem;font-weight:700}
+.lfv-review-battles .lfv-review-poll{display:grid;gap:6px}
+.lfv-review-battles .lfv-review-poll>div{display:flex;justify-content:space-between;gap:10px}
+.lfv-review-battles .lfv-battle-poll-form{display:grid!important;gap:8px}
+.lfv-review-battles .lfv-review-verify{align-self:flex-start;background:none!important;color:inherit!important;border:0!important;box-shadow:none!important;padding:0!important;text-decoration:underline!important}
+.lfv-review-battles .lfv-battle-status{font-size:.8rem;opacity:.8}
+</style><div class="lfv-review-battles">        {% if battle_groups %}
+          <section>
+            <h2 id="battle-day">Battle Day matchups</h2>
+            {% for group in battle_groups %}
+             <h3>{{ group.section }}</h3>
+             <ol class="lfv-archive-battles lfv-battle-list">
+               {% for battle in group['items'] %}
+               <li class="lfv-battle-line" id="battle-{{ battle.key[:12] }}">
+                 <span class="lfv-battle-name">{{ battle.label }}</span>
+                 {% if battle.added %}<small class="lfv-battle-status">Added at event · {{ battle.added_by }}</small>{% endif %}
+                 {% if battle.occurred == 'did_not_happen' %}<span class="lfv-battle-status">Did not happen</span>
+                 {% elif battle.occurred == 'postponed' %}<span class="lfv-battle-status">Postponed</span>
+                 {% elif battle.occurred == 'scheduled' %}<span class="lfv-battle-status">Scheduled</span>
+                 {% elif battle.occurred == 'happened' %}<span class="lfv-battle-status">{{ battle.outcome_label }}</span>
+                 {% else %}<span class="lfv-battle-status">Outcome unconfirmed</span>{% endif %}
+                 {% if battle.active_poll %}
+                 <div class="lfv-review-poll" aria-label="Community poll results">
+                   <div><span>{{ battle.contestants[0] }}</span><strong>{{ battle.percent_a }}%</strong></div>
+                   <div><span>{{ battle.contestants[1] }}</span><strong>{{ battle.percent_b }}%</strong></div>
+                   <small>{{ battle.total_votes }} vote{{ '' if battle.total_votes == 1 else 's' }}</small>
+                 </div>
+                 {% if battle_poll_verified and not battle.already_voted %}
+                 <form class="lfv-battle-poll-form" method="post" action="{{ url_for('vault_battle_vote',slug=record.slug,battle_key=battle.key) }}">
+                   <input type="hidden" name="csrf_token" value="{{ archive_csrf }}">
+                   <span>Who do you think won?</span>
+                   <label><input type="radio" name="choice" value="a" required> {{ battle.contestants[0] }}</label>
+                   <label><input type="radio" name="choice" value="b" required> {{ battle.contestants[1] }}</label>
+                   <button type="submit">Vote</button>
+                 </form>
+                 {% elif battle.already_voted %}<span class="lfv-battle-voted">Your vote is recorded.</span>
+                 {% else %}<a class="lfv-review-verify" href="/awards/dancers-choice/verify-email{% if record.slug == 'litefeet-awards-battle-day-2026' %}?awards_battle=1{% endif %}">Verify email to vote</a>{% endif %}
+                 {% endif %}
+                 {% if battle.interruption_reason %}<small class="lfv-battle-source">Reason: {{ battle.interruption_reason }}</small>{% endif %}
+                 {% if battle.youtube_url %}<a class="lfv-battle-video" href="{{ battle.youtube_url }}" target="_blank" rel="noopener noreferrer">Watch battle on YouTube</a>{% endif %}
+                 {% if battle_poll_admin and battle.source_note %}<small class="lfv-battle-source">Record: {{ battle.source_note }}</small>{% endif %}
+                 {% if battle_poll_admin %}
+                 <details class="lfv-battle-edit"><summary>Record outcome</summary>
+                   <form method="post" action="{{ url_for('vault_battle_outcome',slug=record.slug,battle_key=battle.key) }}">
+                     <input type="hidden" name="csrf_token" value="{{ archive_csrf }}">
+                     <label>Occurred <select name="occurred">
+                       {% for status in ['unconfirmed','scheduled','happened','did_not_happen','postponed'] %}
+                         <option value="{{ status }}" {% if battle.occurred == status %}selected{% endif %}>{{ status | replace('_',' ') | title }}</option>
+                       {% endfor %}
+                     </select></label>
+                     <label>Result <select name="result">
+                       {% for result in ['unknown','a','b','tie','youtube_decide','no_contest'] %}
+                         <option value="{{ result }}" {% if battle.result == result %}selected{% endif %}>{{ battle.contestants[0] if result == 'a' and battle.contestants else battle.contestants[1] if result == 'b' and battle.contestants else result | replace('_',' ') | title }}</option>
+                       {% endfor %}
+                     </select></label>
+                     <label>Supporting source <input type="text" name="source_note" value="{{ battle.source_note or '' }}" maxlength="500"></label>
+                     <button type="submit">Save outcome</button>
+                   </form>
+                 </details>
+                 {% endif %}
+               </li>
+               {% endfor %}
+             </ol>
+             {% endfor %}
+             {% for message in get_flashed_messages(category_filter=['battle']) %}
+               <p role="status">{{ message }}</p>
+             {% endfor %}
+             {% for battle in record.lineup_participants | default([]) %}
+              <p class="lfv-archive-participants"><strong>{{ battle.name }} PARTICIPANTS:</strong> {{ battle.featuring | join(', ') }}</p>
+            {% endfor %}
+          </section>
+        {% endif %}
+</div>

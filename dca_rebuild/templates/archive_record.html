@@ -50,73 +50,7 @@ html.lfv-sitewide #archive-record.lfv-film-record * {
           {% endfor %}
           </dl>
         </section>
-        {% if battle_groups %}
-          <section>
-            <h2>Event battles</h2>
-            <p>Promoted matchups are preserved separately from battles added after the event.</p>
-            {% for group in battle_groups %}
-             <h3>{{ group.section }}</h3>
-             <ol class="lfv-archive-battles lfv-battle-list">
-               {% for battle in group['items'] %}
-               <li class="lfv-battle-line" id="battle-{{ battle.key[:12] }}">
-                 <span class="lfv-battle-name">{{ battle.label }}</span>
-                 {% if battle.added %}<small class="lfv-battle-status">Added at event · {{ battle.added_by }}</small>{% endif %}
-                 {% if battle.occurred == 'did_not_happen' %}<span class="lfv-battle-status">Did not happen</span>
-                 {% elif battle.occurred == 'postponed' %}<span class="lfv-battle-status">Postponed</span>
-                 {% elif battle.occurred == 'scheduled' %}<span class="lfv-battle-status">Scheduled</span>
-                 {% elif battle.occurred == 'happened' %}<span class="lfv-battle-status">{{ battle.outcome_label }}</span>
-                 {% else %}<span class="lfv-battle-status">Outcome unconfirmed</span>{% endif %}
-                 {% if battle.active_poll %}
-                 <span class="lfv-battle-poll-inline" aria-label="Community poll results"><strong>Community:</strong>
-                   {{ battle.contestants[0] }} {{ battle.percent_a }}% ({{ battle.votes_a }}) ·
-                   {{ battle.contestants[1] }} {{ battle.percent_b }}% ({{ battle.votes_b }}) ·
-                   {{ battle.total_votes }} vote{{ '' if battle.total_votes == 1 else 's' }} · Voting open
-                 </span>
-                 {% if battle_poll_verified and not battle.already_voted %}
-                 <form class="lfv-battle-poll-form" method="post" action="{{ url_for('vault_battle_vote',slug=record.slug,battle_key=battle.key) }}">
-                   <input type="hidden" name="csrf_token" value="{{ archive_csrf }}">
-                   <span>Who do you think won?</span>
-                   <label><input type="radio" name="choice" value="a" required> {{ battle.contestants[0] }}</label>
-                   <label><input type="radio" name="choice" value="b" required> {{ battle.contestants[1] }}</label>
-                   <button type="submit">Vote</button>
-                 </form>
-                 {% elif battle.already_voted %}<span class="lfv-battle-voted">Your vote is recorded.</span>
-                 {% else %}{% if record.slug == 'litefeet-awards-battle-day-2026' %}<a href="/awards/dancers-choice/verify-email?awards_battle=1">Verify your email to vote</a>{% else %}<span class="lfv-battle-verify">Verify your email to vote.</span>{% endif %}{% endif %}
-                 {% endif %}
-                 {% if battle.interruption_reason %}<small class="lfv-battle-source">Reason: {{ battle.interruption_reason }}</small>{% endif %}
-                 {% if battle.youtube_url %}<a class="lfv-battle-video" href="{{ battle.youtube_url }}" target="_blank" rel="noopener noreferrer">Watch battle on YouTube</a>{% endif %}
-                 {% if battle.source_note %}<small class="lfv-battle-source">Record: {{ battle.source_note }}</small>{% endif %}
-                 {% if battle_poll_admin %}
-                 <details class="lfv-battle-edit"><summary>Record outcome</summary>
-                   <form method="post" action="{{ url_for('vault_battle_outcome',slug=record.slug,battle_key=battle.key) }}">
-                     <input type="hidden" name="csrf_token" value="{{ archive_csrf }}">
-                     <label>Occurred <select name="occurred">
-                       {% for status in ['unconfirmed','scheduled','happened','did_not_happen','postponed'] %}
-                         <option value="{{ status }}" {% if battle.occurred == status %}selected{% endif %}>{{ status | replace('_',' ') | title }}</option>
-                       {% endfor %}
-                     </select></label>
-                     <label>Result <select name="result">
-                       {% for result in ['unknown','a','b','tie','youtube_decide','no_contest'] %}
-                         <option value="{{ result }}" {% if battle.result == result %}selected{% endif %}>{{ battle.contestants[0] if result == 'a' and battle.contestants else battle.contestants[1] if result == 'b' and battle.contestants else result | replace('_',' ') | title }}</option>
-                       {% endfor %}
-                     </select></label>
-                     <label>Supporting source <input type="text" name="source_note" value="{{ battle.source_note or '' }}" maxlength="500"></label>
-                     <button type="submit">Save outcome</button>
-                   </form>
-                 </details>
-                 {% endif %}
-               </li>
-               {% endfor %}
-             </ol>
-             {% endfor %}
-             {% for message in get_flashed_messages(category_filter=['battle']) %}
-               <p role="status">{{ message }}</p>
-             {% endfor %}
-             {% for battle in record.lineup_participants | default([]) %}
-              <p class="lfv-archive-participants"><strong>{{ battle.name }} PARTICIPANTS:</strong> {{ battle.featuring | join(', ') }}</p>
-            {% endfor %}
-          </section>
-        {% endif %}
+        {% include "_event_battles.html" %}
         {% if record.notes %}
         <section>
           <h2>Event highlights</h2>
@@ -161,8 +95,9 @@ html.lfv-sitewide #archive-record.lfv-film-record * {
         </section>
       {% endif %}
       {% if record.record_type == 'event' %}
-      <section class="lfv-archive-verify lfv-archive-correction" id="correction">
-        <h2>Submit a correction</h2>
+      <dialog class="lfv-archive-verify lfv-archive-correction" id="correction" aria-labelledby="correction-title" style="max-width:min(580px,90vw);max-height:85vh;overflow:auto;padding:24px;color:inherit;background:var(--lfv-surface, Canvas);border:1px solid currentColor;border-radius:8px">
+        <button type="button" aria-label="Close correction form" onclick="this.closest('dialog').close()" style="float:right">×</button>
+        <h2 id="correction-title">Submit a correction</h2>
         <p>Have an original flyer, recording, or firsthand documentation that clarifies this event? Submit the corrected information and the source. Reports are reviewed privately and never change the historical record automatically.</p>
         {% for message in get_flashed_messages(category_filter=['archive']) %}
           <p class="lfv-archive-success" role="status">{{ message }}</p>
@@ -177,8 +112,9 @@ html.lfv-sitewide #archive-record.lfv-film-record * {
           <textarea id="event-source-note" name="source_note" maxlength="180" rows="2" placeholder="Name the flyer, footage, firsthand account or other evidence"></textarea>
           <button type="submit" class="lfv-archive-submit">Submit for review</button>
         </form>
-        <p class="lfv-archive-fineprint">Submit corrections with supporting information.</p>
-      </section>
+      </dialog>
+      <button type="button" id="lfv-correction-open" onclick="document.getElementById('correction').showModal()">Submit a correction</button>
+      <script>document.addEventListener('DOMContentLoaded',function(){const b=document.getElementById('lfv-correction-open'),share=document.querySelector('.lfv-share-entry');if(b&&share)share.prepend(b);if(location.hash==='#correction')document.getElementById('correction').showModal();});</script>
       {% elif record.can_verify %}
       <section class="lfv-archive-verify" id="verification">
         <h2>Community verification</h2>
