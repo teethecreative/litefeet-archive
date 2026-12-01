@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import re
 import secrets
+from datetime import datetime, timezone
 
 from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import IntegrityError
 
 from dca_rebuild.models import DCACategory, DCAEdition, DCANominee, DCANominationSubmission
-from dca_rebuild.phase9e import NominationDetail9E, NomineeQualificationReason9E, nominee_has_reason
+from dca_rebuild.phase9e import NominationDetail9E, NomineeQualificationReason9E, nominee_has_reason, nomination_deadline
 
 
 def _recognized_nominator():
@@ -81,7 +82,7 @@ def install_nomination_followups(app, session_factory):
     def dca_followup_status():
         who = _recognized_nominator()
         count = 0
-        if who:
+        if who and datetime.now(timezone.utc) < nomination_deadline():
             with session_factory() as db:
                 edition = db.query(DCAEdition).filter_by(year=2026).first()
                 if edition:
@@ -145,7 +146,9 @@ def install_nomination_followups(app, session_factory):
     @app.after_request
     def dca_returning_nominator_prompt(response):
         """Load a small reminder only in recognized, public HTML sessions."""
-        if (request.method != "GET" or response.status_code != 200
+        if (datetime.now(timezone.utc) >= nomination_deadline()
+            or request.endpoint == "dca_final_voting"
+            or request.method != "GET" or response.status_code != 200
             or not _recognized_nominator()
             or request.path.startswith(("/admin", "/static", "/account", "/health", "/awards/dancers-choice/my-nomination-followups"))
             or "text/html" not in response.content_type.lower()
