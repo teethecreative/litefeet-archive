@@ -242,8 +242,9 @@ def install_information_architecture(app, ns):
             } for row in filtered['items']],
             'page': filtered['page'], 'next_page': filtered['next_page'],
             'has_more': filtered['has_more'], 'total': filtered['count'],
+            'people_cloud': active_people_cloud(profiles, ns['SessionLocal']),
         })
-        response.headers['Cache-Control'] = 'public, max-age=30'
+        response.headers['Cache-Control'] = 'private, no-store'
         return response
 
     @app.get('/archive/lock-in', endpoint='vault_lock_in')

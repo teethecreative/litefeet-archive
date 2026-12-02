@@ -98,6 +98,24 @@
         });
         if (!response.ok) throw new Error("Archive request failed");
         const payload = await response.json();
+        if (peopleDirectory && Array.isArray(payload.people_cloud)) {
+          const cloud = document.querySelector("[data-people-cloud]");
+          const emptyCloud = document.querySelector("[data-people-cloud-empty]");
+          if (cloud) {
+            cloud.replaceChildren();
+            for (const person of payload.people_cloud) {
+              const link = document.createElement("a");
+              link.className = "lfv-people-word";
+              link.href = person.href;
+              link.textContent = person.title;
+              link.title = person.full_name + " · " + person.reasons;
+              link.style.setProperty("--word-size", person.word_size + "rem");
+              cloud.appendChild(link);
+            }
+            cloud.hidden = !payload.people_cloud.length;
+            if (emptyCloud) emptyCloud.hidden = !!payload.people_cloud.length;
+          }
+        }
         if (replace) list.replaceChildren();
         if (peopleDirectory && results) results.hidden = false;
         const fragment = document.createDocumentFragment();

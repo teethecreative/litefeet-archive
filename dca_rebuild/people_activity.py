@@ -5,6 +5,7 @@ of current activity. Search hits store a matched profile URL and timestamp,
 never a visitor identifier or the raw search phrase.
 """
 from collections import defaultdict
+from math import log1p
 from datetime import date, datetime, timedelta
 import re
 
@@ -78,7 +79,7 @@ def record_people_search(index, query, session_factory, now=None):
 def active_people_cloud(index, session_factory, *, now=None, limit=32):
     """Show only profiles with public activity inside the previous 168 hours.
 
-    Nominations: dated 2026 DCA submissions for already-public nominee entries.
+    Historical nominations do not contribute to current popularity.
     Searches: recent, uniquely attributed directory searches (from this feature).
     Battles: confirmed 'happened' matchups at events dated within this window.
     Visits: likely-human profile page visits, deduplicated by visitor.
@@ -92,9 +93,14 @@ def active_people_cloud(index, session_factory, *, now=None, limit=32):
     cutoff = now - timedelta(days=7)
     today = now.date()
     valid = {row["href"]: row for row in profile_rows(index)}
+    aliases = {href: href for href in valid}
+    for href, row in valid.items():
+        if row.get("archive_slug"):
+            aliases["/archive/records/" + row["archive_slug"]] = href
     counts = defaultdict(lambda: defaultdict(int))
 
     def credit(href, kind, n=1):
+        href = aliases.get(href.rstrip("/"), href)
         if href in valid and n > 0:
             counts[href][kind] += n
 
@@ -109,36 +115,19 @@ def active_people_cloud(index, session_factory, *, now=None, limit=32):
         ).group_by(VaultPeopleSearchHit.profile_href).all()):
             credit(href, "search", n)
 
-        # Public nominees only: never expose names that exist merely in
-        # unpublished or rejected category intake.
-        for name, n in (db.query(
-            DCANominee.name, func.count(DCANominationSubmission.id)
-        ).join(DCANominationSubmission, DCANominationSubmission.nominee_id == DCANominee.id)
-         .join(DCAEdition, DCAEdition.id == DCANominationSubmission.edition_id)
-         .filter(
-            DCAEdition.year == 2026,
-            DCANominee.moderation_status != "rejected",
-            DCANominationSubmission.submitted_at >= cutoff,
-            DCANominationSubmission.submitted_at <= now,
-         ).group_by(DCANominee.name).all()):
-            entry = index.by_name(name)
-            if entry and any(
-                item.get("program") == "Dancer's Choice Awards"
-                and item.get("year") == 2026
-                for item in entry.get("nominations", [])
-            ):
-                credit(entry["href"], "nomination", n)
-
-        # Human browser visits to existing public profile URLs.
-        for href, n in (db.query(
-            LedgerPageView.path, func.count(func.distinct(LedgerPageView.visitor_id))
-        ).filter(
-            LedgerPageView.path.in_(tuple(valid)),
+        # Count distinct likely-human browsers across canonical and legacy URLs.
+        visitors = defaultdict(set)
+        for href, visitor in db.query(LedgerPageView.path, LedgerPageView.visitor_id).filter(
+            LedgerPageView.path.in_(tuple(aliases)),
             LedgerPageView.traffic_type == "human",
             LedgerPageView.viewed_at >= cutoff,
             LedgerPageView.viewed_at <= now,
-        ).group_by(LedgerPageView.path).all()):
-            credit(href, "visit", n)
+        ).distinct():
+            canonical = aliases.get(href)
+            if canonical:
+                visitors[canonical].add(visitor)
+        for href, ids in visitors.items():
+            credit(href, "visit", len(ids))
 
         # Moderated public community posts, not pending submissions.
         for href, n in (db.query(
@@ -202,13 +191,11 @@ def active_people_cloud(index, session_factory, *, now=None, limit=32):
             continue
         row = valid[href]
         weight = (
-            2 * kinds["nomination"] + kinds["search"]
-            + 4 * kinds["battle"] + min(7, kinds["visit"])
-            + 2 * kinds["wall"]
+            2 * kinds["search"] + kinds["visit"]
+            + 2 * kinds["battle"] + 2 * kinds["wall"]
         )
         labels = []
         for kind, label in (
-            ("nomination", "recent nominations"),
             ("search", "recent searches"),
             ("battle", "confirmed recent battles"),
             ("visit", "profile visits"),
@@ -220,9 +207,13 @@ def active_people_cloud(index, session_factory, *, now=None, limit=32):
             "title": row["title"],
             "full_name": row["title"],
             "href": href,
-            "weight": min(8, max(1, 1 + weight // 3)),
+            "weight": weight,
             "activity_weight": weight,
             "reasons": ", ".join(labels),
         })
     output.sort(key=lambda item: (-item["activity_weight"], _normalized(item["title"])))
-    return output[:limit]
+    output = output[:limit]
+    maximum = max((item["activity_weight"] for item in output), default=1)
+    for item in output:
+        item["word_size"] = round(1.0 + 1.65 * log1p(item["activity_weight"]) / log1p(maximum), 2)
+    return output

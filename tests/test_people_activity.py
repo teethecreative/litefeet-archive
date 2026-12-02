@@ -70,3 +70,17 @@ def test_week_cloud_excludes_stale_hits_and_counts_recent_activity(monkeypatch):
     assert [item["href"] for item in active] == ["/people/xo-wavy"]
     assert "recent searches" in active[0]["reasons"]
     assert "profile visits" in active[0]["reasons"]
+
+
+def test_cloud_visit_volume_is_not_capped(monkeypatch):
+    from dca_rebuild import people_activity
+    monkeypatch.setattr(people_activity, "all_records", lambda: [])
+    factory = _session_factory()
+    now = datetime(2035, 1, 15, 12, 0)
+    with factory.begin() as db:
+        for slug, count in (("team-demon", 50), ("xo-wavy", 8)):
+            for i in range(count):
+                db.add(LedgerPageView(path="/people/" + slug, visitor_id=str(i), traffic_type="human", viewed_at=now-timedelta(hours=1), is_new_visit=True))
+    active = active_people_cloud(_index(), factory, now=now)
+    assert [item["activity_weight"] for item in active] == [50, 8]
+    assert active[0]["word_size"] > active[1]["word_size"]

@@ -1,16 +1,14 @@
 <header class="lfv-archive-intro"><p class="vault-kicker">PEOPLE &amp; TEAMS</p><h1>People &amp; Teams</h1></header>
 <section class="lfv-people-cloud-section" aria-label="Recently active people and teams">
-  {% if people_cloud %}
-  <nav class="lfv-people-wordcloud" aria-label="Recently active people and teams">
+  <p class="lfv-people-activity-label">Trending · Last 7 days</p>
+  <nav class="lfv-people-wordcloud" data-people-cloud aria-label="Recently active people and teams" {% if not people_cloud %}hidden{% endif %}>
     {% for person in people_cloud %}
     <a class="lfv-people-word" href="{{ person.href }}"
-      style="--word-size:{{ (1.0 + ((person.weight if person.weight < 8 else 8) * 0.22)) | round(2) }}rem"
+      style="--word-size:{{ person.word_size }}rem"
       title="{{ person.full_name }} · {{ person.reasons }}">{{ person.title }}</a>
     {% endfor %}
   </nav>
-  {% else %}
-  <p class="lfv-people-activity-empty">No recorded activity in the past seven days yet.</p>
-  {% endif %}
+  <p class="lfv-people-activity-empty" data-people-cloud-empty {% if people_cloud %}hidden{% endif %}>No recorded activity in the past seven days yet.</p>
 </section>
 <section class="lfv-archive-index" id="records" data-archive-browser data-timeline="0" aria-labelledby="archive-list-title">
   <div class="lfv-archive-list-head"><h2 id="archive-list-title">SEARCH PEOPLE &amp; TEAMS</h2></div>
