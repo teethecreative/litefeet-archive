@@ -232,7 +232,9 @@ def install_final_voting(app,ns):
                     else:
                         c["people"].sort(key=lambda p:p["name"].casefold())
                         for p in c["people"]:p["rank"]=None
-            return render_template("dca_final_voting.html",categories=cats,verified=bool(who),remaining=remaining,csrf_token=csrf(),paused=e.paused,released=e.released,visible=visible,can_vote=bool(who and not remaining and not e.paused and not e.released),verification_available=verification_enabled())
+            cutoff = midnight(t)
+            public_ballot_count = db.query(Ballot).filter(Ballot.submitted_at < cutoff).count()
+            return render_template("dca_final_voting.html",public_ballot_count=public_ballot_count,ballot_count_as_of=cutoff.replace(tzinfo=timezone.utc).astimezone(NY),categories=cats,verified=bool(who),remaining=remaining,csrf_token=csrf(),paused=e.paused,released=e.released,visible=visible,can_vote=bool(who and not remaining and not e.paused and not e.released),verification_available=verification_enabled())
     @app.context_processor
     def final_home_context():
         if request.endpoint not in ("ledger_home","home","index"):return {}
