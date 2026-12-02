@@ -22,6 +22,7 @@ href="{{ url_for('static', filename='css/dca.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}"> <!-- LFV_SITEWIDE_V1 -->
   <!-- LFV_EDITORIAL_V2_20261102 -->
   <link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-editorial-v2.css') }}">
+<style>.visitor-directory-scroll{max-height:480px;overflow:auto!important;position:relative}.visitor-directory-scroll table{min-width:800px}.visitor-directory-scroll thead th{position:sticky;top:0;z-index:1;background:var(--surface,#fff)!important;color:var(--text,#09152a)!important}.visitor-directory-scroll td{padding:10px!important}.visitor-directory-scroll td:first-child{min-width:175px;overflow-wrap:anywhere}.visitor-directory-scroll .visitor-email{display:inline!important;padding:0!important;background:none!important;color:inherit!important;text-transform:none!important;text-decoration:underline!important}.visitor-directory-scroll td:last-child a{white-space:nowrap!important}.analytics-pagination{margin-top:12px}</style>
 </head>
 <body class="ledger-admin">
 {% include "_admin_navigation.html" %}
@@ -29,7 +30,7 @@ href="{{ url_for('static', filename='css/dca.css') }}">
 <main class="admin-control-room ledger-analytics">
 <header class="admin-control-room__header">
     <div class="label">THE LITEFEET VAULT · ANALYTICS</div>
-    <h1>VISITOR<br>DIRECTORY</h1>
+    <h1>Visitor Directory</h1>
     <p class="lead">
         Search and explore recorded browser-session activity.
     </p>
@@ -51,8 +52,7 @@ href="{{ url_for('static', filename='css/dca.css') }}">
         <h2>EXPLORE VISITORS</h2>
         <p>
             {{ total }} matching sessions.
-            These are anonymous browser-session identifiers,
-            not identified individuals.
+            Verified emails are displayed when the visitor has consented to linking their browser activity. Other sessions remain anonymous.
         </p>
     </div>
 
@@ -71,14 +71,14 @@ href="{{ url_for('static', filename='css/dca.css') }}">
     <form method="get" class="analytics-directory-filters">
         {% if date_scope %}
         <input type="hidden" name="start"
-               value="{{ date_scope.start_day.strftime('%m-%d-%Y') }}">
+               value="{{ date_scope.start_day.isoformat() }}">
         <input type="hidden" name="end"
-               value="{{ date_scope.end_day.strftime('%m-%d-%Y') }}">
+               value="{{ date_scope.end_day.isoformat() }}">
         {% endif %}
         <label>
-            SEARCH SESSION OR PAGE
+            SEARCH EMAIL, SESSION OR PAGE
             <input name="q" value="{{ search }}"
-                   placeholder="Session ID or page path">
+                   placeholder="Email, session ID or page">
         </label>
         <label>
             TRAFFIC TYPE
@@ -119,11 +119,11 @@ href="{{ url_for('static', filename='css/dca.css') }}">
         <button type="submit">APPLY →</button>
     </form>
 
-    <div class="analytics-table-wrap">
+    <div class="analytics-table-wrap visitor-directory-scroll" tabindex="0" aria-label="Scrollable visitor directory">
         <table class="analytics-table">
             <thead>
                 <tr>
-                    <th>SESSION</th>
+                    <th>VISITOR / SESSION</th>
                     <th>TYPE</th>
                     <th>VIEWS</th>
                     <th>VISITS</th>
@@ -135,7 +135,7 @@ href="{{ url_for('static', filename='css/dca.css') }}">
             <tbody>
             {% for visitor in visitors %}
                 <tr>
-                    <td><code>{{ visitor.visitor_id[:12] }}…</code></td>
+                    <td>{% if visitor.traffic_type == "human" and linked_emails.get(visitor.visitor_id) %}<a class="visitor-email" href="mailto:{{ linked_emails[visitor.visitor_id] }}">{{ linked_emails[visitor.visitor_id] }}</a><br>{% endif %}<code>{{ visitor.visitor_id[:12] }}…</code></td>
                     <td>{{ visitor.traffic_type|upper }}</td>
                     <td>{{ visitor.views }}</td>
                     <td>{{ visitor.visits }}</td>

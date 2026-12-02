@@ -5004,7 +5004,7 @@ def admin_analytics_visitors():
     minimum = max(
         1, min(request.args.get("min_views", 1, type=int) or 1, 100000)
     )
-    per_page = 15
+    per_page = 10
     date_scope = ledger_analytics_date_scope()
     traffic = request.args.get("traffic", "human")
     if traffic not in ("human", "bot", "internal", "unclassified", "all"):
@@ -5049,6 +5049,7 @@ def admin_analytics_visitors():
                     or_(
                         LedgerPageView.visitor_id.ilike("%" + search + "%"),
                         LedgerPageView.path.ilike("%" + search + "%"),
+                        LedgerPageView.visitor_id.in_(db.query(VaultAnalyticsIdentityLink.visitor_id).join(DCANominationContact, DCANominationContact.submitter_hash == VaultAnalyticsIdentityLink.submitter_hash).filter(DCANominationContact.email_address.ilike("%" + search + "%"))) if traffic in ("human", "all") else False,
                     )
                 )
                 .distinct()
@@ -5087,8 +5088,11 @@ def admin_analytics_visitors():
             .all()
         )
 
+        human_ids = {item.visitor_id for item in visitors if item.traffic_type == "human"}
+        linked_emails = dict(db.query(VaultAnalyticsIdentityLink.visitor_id, DCANominationContact.email_address).join(DCANominationContact, DCANominationContact.submitter_hash == VaultAnalyticsIdentityLink.submitter_hash).filter(VaultAnalyticsIdentityLink.visitor_id.in_(human_ids)).all()) if human_ids else {}
         return render_template(
             "admin_analytics_visitors.html",
+            linked_emails=linked_emails,
             traffic=traffic,
             visitors=visitors,
             total=total,
@@ -5241,8 +5245,13 @@ def ledger_analytics_date_scope():
         abort(400)
 
     try:
-        start_day = date.fromisoformat(start_text)
-        end_day = date.fromisoformat(end_text)
+        def parse_day(value):
+            try:
+                return date.fromisoformat(value)
+            except ValueError:
+                return datetime.strptime(value, "%m-%d-%Y").date()
+        start_day = parse_day(start_text)
+        end_day = parse_day(end_text)
     except ValueError:
         abort(400)
 
