@@ -26,7 +26,7 @@ html.lfv-sitewide #vault-section-timeline .lfv-unified-list .lfv-unified-item,
   <a href="{{ url_for('vault_archive_people') }}">PEOPLE &amp; TEAMS</a>
   <a href="{{ url_for('awards_home') }}">AWARDS</a>
 </nav>
-<section class="lfv-unified-timeline" id="timeline" data-unified-timeline>
+<section class="lfv-unified-timeline" id="timeline" data-unified-timeline data-timeline-years="{{ archive_pagination.years|tojson|forceescape }}">
   <div class="lfv-archive-list-head"><h2>THE CULTURAL RECORD</h2><span data-timeline-count>{{ archive_pagination.count }} ENTRIES</span></div>
   <form role="search" method="get" action="{{ url_for('vault_timeline') }}" data-timeline-search class="lfv-unified-search">
     <label for="timeline-search">SEARCH THE TIMELINE</label>
