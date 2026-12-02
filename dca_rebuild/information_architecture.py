@@ -219,7 +219,7 @@ def install_information_architecture(app, ns):
         return section_page('people', archive_items=filtered['items'],
                             archive_pagination=filtered, archive_query=query,
                             people_cloud=active_people_cloud(profiles, ns['SessionLocal']),
-                            archive_start_page=current_page)
+                            archive_start_page=current_page, timeline_today=__import__('datetime').date.today().isoformat())
 
     @app.get('/archive/api/people', endpoint='vault_archive_people_api')
     def archive_people_api():
@@ -333,6 +333,7 @@ def install_information_architecture(app, ns):
                         for x in result['items']],
             'page': result['page'], 'next_page': result['next_page'],
             'has_more': result['has_more'], 'total': result['count'],
+            'years': result.get('years', []),
         })
         response.headers['Cache-Control'] = 'public, max-age=120'
         return response
