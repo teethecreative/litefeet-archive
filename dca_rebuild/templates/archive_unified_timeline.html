@@ -1,3 +1,21 @@
+<style>
+#vault-section-timeline .lfv-unified-list{--rail-width:112px;--rail-color:var(--lfv-gold,#c5a22d);position:relative}
+html.lfv-sitewide #vault-section-timeline .lfv-unified-list .lfv-unified-item,
+#vault-section-timeline .lfv-unified-list .lfv-unified-item{display:grid;grid-template-columns:var(--rail-width) minmax(0,1fr);gap:26px;position:relative;padding:0!important;border:0!important;margin:0!important;align-items:start}
+#vault-section-timeline .lfv-timeline-date{position:sticky;top:var(--lfv-timeline-sticky-top,84px);padding:23px 18px 20px 0;text-align:right;min-width:0;overflow-wrap:anywhere}
+#vault-section-timeline .lfv-timeline-year{display:block;color:var(--lfv-ink);font-size:clamp(1.3rem,2.5vw,2rem);font-weight:850;line-height:1.12;font-variant-numeric:tabular-nums}
+#vault-section-timeline .lfv-timeline-day{display:block;color:var(--lfv-muted);font-size:.73rem;line-height:1.45;margin-top:6px}
+#vault-section-timeline .lfv-timeline-body{position:relative;min-width:0;padding:22px 0 24px 0;border-bottom:1px solid var(--lfv-line)}
+#vault-section-timeline .lfv-unified-item:before{content:"";position:absolute;left:var(--rail-width);top:0;bottom:0;width:2px;background:var(--rail-color);opacity:.65}
+#vault-section-timeline .lfv-unified-item:after{content:"";position:absolute;left:calc(var(--rail-width) - 5px);top:30px;width:12px;height:12px;border:2px solid var(--rail-color);border-radius:50%;background:var(--rail-color);box-sizing:border-box}
+#vault-section-timeline .lfv-unified-item[data-future="true"]:after{background:var(--lfv-bg,#e9edf4)}
+#vault-section-timeline .lfv-timeline-jump{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 8px;padding:10px 0;border-bottom:1px solid var(--lfv-line)}
+#vault-section-timeline .lfv-timeline-jump label{font-size:.75rem;font-weight:750}
+#vault-section-timeline .lfv-timeline-jump select{max-width:190px;min-height:36px;padding:5px 10px;color:var(--lfv-ink);background:var(--lfv-surface);border:1px solid var(--lfv-line);border-radius:5px}
+#vault-section-timeline .lfv-timeline-current{margin-left:auto;color:var(--lfv-muted);font-size:.75rem}
+#vault-section-timeline .lfv-unified-item{scroll-margin-top:100px}
+@media(max-width:600px){#vault-section-timeline .lfv-unified-list{--rail-width:72px}html.lfv-sitewide #vault-section-timeline .lfv-unified-list .lfv-unified-item,#vault-section-timeline .lfv-unified-list .lfv-unified-item{gap:16px}#vault-section-timeline .lfv-timeline-date{padding-right:10px}#vault-section-timeline .lfv-timeline-year{font-size:1.05rem}#vault-section-timeline .lfv-timeline-day{font-size:.65rem}}
+</style>
 <header class="lfv-unified-hero">
   <p class="vault-kicker">THE ARCHIVE / CULTURAL HISTORY</p>
   <h1>HISTORY &amp; TIMELINE</h1>
@@ -22,16 +40,19 @@
       <button type="submit">SEARCH</button>
     </div>
   </form>
+  <div class="lfv-timeline-jump" data-timeline-jump hidden><label for="timeline-year">JUMP TO YEAR</label><select id="timeline-year"><option value="">Choose year</option></select><span class="lfv-timeline-current" data-timeline-current></span></div>
   <div class="lfv-unified-list" data-timeline-list role="list">
     {% for entry in archive_items %}
-    <article class="lfv-unified-item" role="listitem">
+    <article class="lfv-unified-item" role="listitem" data-year="{{ entry.sort_year or 0 }}" data-date="{{ entry.date or '' }}" data-future="{{ 'true' if entry.date and entry.date > timeline_today else 'false' }}">
+      <aside class="lfv-timeline-date"><strong class="lfv-timeline-year">{{ entry.sort_year or 'Undated' }}</strong><span class="lfv-timeline-day">{% if entry.kind == 'record' and entry.meta_parts %}{{ entry.meta_parts[1] }}{% if entry.meta_parts[2] != 'DATE UNKNOWN' %} {{ entry.meta_parts[2] }}{% endif %}{% else %}{{ entry.period }}{% endif %}</span></aside>
+      <div class="lfv-timeline-body">
       <p class="lfv-unified-meta">
         {% if entry.kind == 'record' and entry.meta_parts %}
-          {% for segment in entry.meta_parts %}
+          {% for segment in entry.meta_parts[3:] %}
           <span>{{ segment }}</span>{% if not loop.last %}<span aria-hidden="true">/</span>{% endif %}
           {% endfor %}
         {% else %}
-          <span>{{ entry.period }}</span><span aria-hidden="true">/</span><span>{{ entry.collection | upper }}</span>
+          <span>{{ entry.collection | upper }}</span>
         {% endif %}
       </p>
       {% if entry.kind == 'chapter' %}
@@ -61,6 +82,7 @@
         </details>{% endif %}
       </div>
       {% endif %}
+      </div>
     </article>
     {% endfor %}
   </div>
