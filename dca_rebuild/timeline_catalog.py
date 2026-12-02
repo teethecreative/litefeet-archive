@@ -180,7 +180,7 @@ def timeline_browse(query="", collection="all", page=1, page_size=PAGE_SIZE, era
     available = {"all", "events", "history", "moves", "people", "awards"}
     if collection == "music":
         return {"items": [], "count": 0, "page": page, "has_more": False,
-                "next_page": None, "query": query, "collection": collection}
+                "next_page": None, "query": query, "collection": collection, "years": []}
     if collection not in available:
         collection = "all"
     tokens = query.split()
@@ -206,14 +206,15 @@ def timeline_browse(query="", collection="all", page=1, page_size=PAGE_SIZE, era
     start = (page - 1) * page_size
     return dict(items=records[start:start + page_size], count=len(records),
                 page=page, has_more=start + page_size < len(records),
-                next_page=page + 1, query=query, collection=collection)
+                next_page=page + 1, query=query, collection=collection,
+                years=sorted({item["sort_year"] for item in records}, reverse=True))
 
 
 def timeline_payload(entry):
     """Public-safe, consistent payload for both static and loaded timeline rows."""
     payload = {key: entry[key] for key in (
         "slug", "title", "collection", "date", "date_label", "period",
-        "href", "summary", "detail", "sources", "kind"
+        "href", "summary", "detail", "sources", "kind", "sort_year"
     )}
     if "meta_parts" in entry:
         payload["meta_parts"] = list(entry["meta_parts"])
