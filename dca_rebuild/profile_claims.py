@@ -6,6 +6,8 @@ the same access used to moderate their public profile Wall.
 """
 from datetime import datetime, timedelta
 import secrets
+import os
+import requests
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy import Column, DateTime, Integer, String, Text
@@ -71,8 +73,8 @@ def install_profile_claims(app, session_factory):
                 if owner:
                     return "owned_by_you" if who and owner.verified_email_hash == who else "claimed"
                 if who and db.query(VaultProfileClaim.id).filter_by(
-                    profile_href=path, claimant_hash=who, status="pending",
-                ).first():
+                    profile_href=path, claimant_hash=who,
+                ).filter(VaultProfileClaim.status.in_(("pending", "deferred"))).first():
                     return "pending"
             return "unclaimed"
         return {"vault_profile_claim_status": status_for}
@@ -111,8 +113,8 @@ def install_profile_claims(app, session_factory):
                 if owner and owner.verified_email_hash == who:
                     flash("You already have approved owner access.", "claim")
                 elif db.query(VaultProfileClaim.id).filter_by(
-                    profile_href=path, claimant_hash=who, status="pending",
-                ).first():
+                    profile_href=path, claimant_hash=who,
+                ).filter(VaultProfileClaim.status.in_(("pending", "deferred"))).first():
                     flash("Your existing claim is awaiting review.", "claim")
                 else:
                     recent = db.query(VaultProfileClaim.id).filter(
@@ -164,7 +166,7 @@ def install_profile_claims(app, session_factory):
         if not session.get("ledger_admin_authenticated"):
             return redirect(url_for("admin_login"))
         view = request.args.get("view", "pending")
-        if view not in ("pending", "approved", "rejected", "all"):
+        if view not in ("pending", "approved", "rejected", "deferred", "all"):
             abort(400)
         with session_factory() as db:
             q = db.query(VaultProfileClaim)
@@ -192,7 +194,7 @@ def install_profile_claims(app, session_factory):
             abort(403)
         require_csrf()
         decision = request.form.get("decision")
-        if decision not in ("approved", "rejected"):
+        if decision not in ("approved", "rejected", "deferred"):
             abort(400)
         note = (request.form.get("admin_note") or "").strip()[:1000]
         now = datetime.utcnow()
@@ -200,7 +202,7 @@ def install_profile_claims(app, session_factory):
             claim = db.get(VaultProfileClaim, claim_id)
             if claim is None:
                 abort(404)
-            if claim.status != "pending":
+            if claim.status not in ("pending", "deferred"):
                 flash("This claim has already been resolved.", "claim")
                 return redirect(url_for("admin_profile_claims", view="all"), code=303)
             if _profile_for_path(claim.profile_href, session_factory) is None:
@@ -229,5 +231,24 @@ def install_profile_claims(app, session_factory):
             claim.status = decision
             claim.resolved_at = now
             claim.admin_note = note or None
+            contact = db.get(DCANominationContact, claim.claimant_hash)
+            recipient = contact.email_address if contact else None
+            profile_path = claim.profile_href
+        # Deliver only after the decision transaction has committed.
+        status_text = {"approved": "approved", "rejected": "declined", "deferred": "still under review"}[decision]
+        try:
+            key = os.getenv("RESEND_API_KEY", "").strip()
+            sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
+            if not recipient or not key or not sender:
+                raise ValueError("Missing delivery configuration")
+            response = requests.post("https://api.resend.com/emails",
+                json={"from": sender, "to": [recipient],
+                      "subject": "LiteFeet Vault profile claim update",
+                      "text": f"Your claim for {profile_path} is {status_text}.\n\nAdministrator note: {note or 'No additional note.'}"},
+                headers={"Authorization": "Bearer " + key}, timeout=10)
+            response.raise_for_status()
+        except (requests.RequestException, ValueError):
+            app.logger.warning("Profile claim decision email delivery failed for claim %s", claim_id)
+            flash("Decision saved, but the email could not be sent. Contact the claimant directly.", "claim")
         flash("Profile claim " + decision + ".", "claim")
         return redirect(url_for("admin_profile_claims"), code=303)
