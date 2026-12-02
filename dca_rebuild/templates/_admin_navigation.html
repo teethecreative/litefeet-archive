@@ -280,4 +280,54 @@ body.ledger-admin .lfv-admin-workspace .lfv-admin-metrics a{
  });
 })();
 </script>
+
+<style id="lfv-admin-compact-consistency">
+/* Shared admin navigation and table controls; never affect public pages. */
+html body .ledger-admin-nav .ledger-admin-nav__links > a,
+html body .ledger-admin-nav .ledger-admin-nav__links > details > summary {
+  font: 750 .75rem/1.4 Arial,Helvetica,sans-serif !important;
+  letter-spacing:.045em!important; text-transform:uppercase!important;
+  padding:10px 8px!important; min-height:36px; box-sizing:border-box;
+  white-space:nowrap!important; display:inline-flex;align-items:center;gap:5px;
+}
+.ledger-admin-nav .ledger-admin-nav__links{gap:4px 8px!important;flex-wrap:wrap;align-items:center}
+html body.ledger-admin main a[href^="mailto:"],
+html body.ledger-admin main table a[href^="mailto:"] {
+  display:inline!important; background:transparent!important;background-image:none!important;
+  color:var(--text,inherit)!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;padding:0!important;min-height:0!important;
+  font:inherit!important;text-transform:none!important;letter-spacing:normal!important;
+  text-decoration:underline!important;text-underline-offset:3px;overflow-wrap:anywhere;
+}
+html body.ledger-admin main table button[type="submit"]{
+  white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;
+  min-width:max-content!important;flex-shrink:0!important;
+}
+html body.ledger-admin main table :is(th,td){vertical-align:top}
+html body.ledger-admin main table :is(th,td) form select{min-width:0}
+html body.ledger-admin .lfwr-admin .lfwr-admin-counts {
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px;
+  border-block:1px solid var(--wr-border);margin:18px 0;
+}
+html[data-theme] body.ledger-admin .lfwr-admin .lfwr-admin-counts>div {
+  display:flex;align-items:center;gap:12px;padding:10px 0;
+  border:0;background:transparent;min-width:0;
+}
+html body.ledger-admin .lfwr-admin .lfwr-admin-counts strong{font-size:1.4rem;line-height:1.2;font-variant-numeric:tabular-nums}
+html body.ledger-admin .lfwr-admin .lfwr-admin-counts span{line-height:1.3}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table{table-layout:auto;min-width:820px;line-height:1.45}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table :is(th,td){padding:12px 10px}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table :is(th,td):first-child{white-space:nowrap;width:105px}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table :is(th,td):nth-child(2){min-width:190px}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table :is(th,td):last-child{min-width:205px}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table form{align-items:center;gap:8px}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table form select{min-width:125px;flex:1}
+html body.ledger-admin .lfwr-admin .lfwr-admin-table form button{min-width:60px!important}
+@media(max-width:650px){
+  html body.ledger-admin .lfwr-admin .lfwr-admin-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+  html body .ledger-admin-nav .ledger-admin-nav__links > a,
+  html body .ledger-admin-nav .ledger-admin-nav__links > details > summary{padding:7px 5px!important}
+}
+</style>
+
 {% include "_site_chrome.html" %}
