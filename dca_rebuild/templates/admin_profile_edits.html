@@ -38,6 +38,12 @@
 <p>Review changes to profile presentation. Historical records are not affected.</p>
 <nav class="lfv-edits-tabs" aria-label="Review status">{% for tab in ['pending','approved','rejected','all'] %}<a href="{{ url_for('admin_profile_edits',view=tab) }}" {% if tab == view %}aria-current="page"{% endif %}>{{ tab|title }}</a>{% endfor %}</nav>
 {% for msg in get_flashed_messages(category_filter=['profile-edit']) %}<p role="status">{{ msg }}</p>{% endfor %}
+<details><summary>Remove an uploaded profile picture</summary>
+<form method="post" action="{{ url_for('admin_remove_profile_picture') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>Public profile path <input name="profile_href" placeholder="/people/example" maxlength="280" required></label>
+<button type="submit">Remove uploaded picture</button>
+</form></details>
 {% for item in edits %}
 <article class="lfv-edit-item">
 <header class="lfv-edit-header"><h2><a href="{{ item.profile_href }}">{{ item.profile_name }}</a></h2><span class="lfv-edit-meta">{{ item.status|title }} · Submitted {{ item.created_at.strftime('%b %d, %Y') }}{% if item.resolved_at %} · Reviewed {{ item.resolved_at.strftime('%b %d, %Y') }}{% endif %}</span></header>
