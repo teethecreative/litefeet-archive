@@ -6,12 +6,14 @@ goes public until an administrator approves a pending edit.
 """
 from datetime import datetime
 import json
+from io import BytesIO
+from PIL import Image, ImageOps, UnidentifiedImageError
 import re
 import secrets
 from urllib.parse import urlsplit
 
-from flask import abort, flash, redirect, render_template, request, session, url_for
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from flask import abort, flash, redirect, render_template, request, session, url_for, Response
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, LargeBinary
 
 from dca_rebuild.models import Base
 from dca_rebuild.email_verification import verified_nominator_hash
@@ -26,6 +28,24 @@ FIELD_LIMITS = {
     "photo_url": 1200,
 }
 FIELDS = tuple(FIELD_LIMITS)
+
+
+class VaultProfilePicture(Base):
+    __tablename__ = "vault_profile_pictures"
+    profile_href = Column(String(280), primary_key=True)
+    image = Column(LargeBinary, nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+def _process_picture(raw, x=0.5, y=0.5):
+    with Image.open(BytesIO(raw)) as source:
+        if source.format not in ("JPEG", "PNG", "WEBP") or source.width * source.height > 20000000:
+            raise ValueError("Choose a JPG, PNG or WEBP image under 20 megapixels.")
+        image = ImageOps.exif_transpose(source).convert("RGB")
+        image = ImageOps.fit(image, (512, 512), method=Image.Resampling.LANCZOS, centering=(x, y))
+        output = BytesIO()
+        image.save(output, "JPEG", quality=85, optimize=True)
+        return output.getvalue()
 
 
 class VaultProfilePresentation(Base):
@@ -163,7 +183,7 @@ def install_profile_owner_editor(app, session_factory, admin_required):
     bind = session_factory.kw["bind"]
     Base.metadata.create_all(bind=bind, tables=[
         VaultProfilePresentation.__table__, VaultProfileEditRequest.__table__,
-        VaultProfileEditAudit.__table__, VaultProfileEditReview.__table__,
+        VaultProfileEditAudit.__table__, VaultProfileEditReview.__table__, VaultProfilePicture.__table__,
     ])
 
     @app.context_processor
@@ -172,6 +192,9 @@ def install_profile_owner_editor(app, session_factory, admin_required):
             path = profile["href"]
             with session_factory() as db:
                 data = _published(db, path)
+                picture = db.get(VaultProfilePicture, path)
+                if picture:
+                    data["photo_url"] = url_for("vault_profile_picture", profile=path)
             # Never let stale or unrecognized paths become arbitrary links.
             links = []
             for href in data.pop("featured_connections", [])[:8]:
@@ -203,6 +226,7 @@ def install_profile_owner_editor(app, session_factory, admin_required):
                 last = (db.query(VaultProfileEditRequest)
                         .filter_by(profile_href=path, claimant_hash=who)
                         .order_by(VaultProfileEditRequest.id.desc()).first())
+            has_picture = bool(path and db.get(VaultProfilePicture, path))
             pending_info = ({"created_at": pending.created_at,
                              "data": json.loads(pending.proposed_json)}
                             if pending else None)
@@ -215,11 +239,77 @@ def install_profile_owner_editor(app, session_factory, admin_required):
                 names.append({"href": href, "name": profile["name"]})
         return render_template("profile_owner_dashboard.html",
                                profiles=names, selected=path, fields=values,
-                               pending=pending_info, last=last_info,
+                               pending=pending_info, last=last_info, has_picture=has_picture,
                                csrf_token=_csrf()), 200, {
                                    "Cache-Control": "private, no-store",
                                    "X-Robots-Tag": "noindex, nofollow",
                                }
+
+    @app.get("/profile-picture.jpg", endpoint="vault_profile_picture")
+    def public_picture():
+        path = request.args.get("profile", "")
+        if not _profile_for_path(path, session_factory):
+            abort(404)
+        with session_factory() as db:
+            picture = db.get(VaultProfilePicture, path)
+            if not picture:
+                abort(404)
+            return Response(picture.image, mimetype="image/jpeg",
+                            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
+
+    @app.post("/my/profile/picture", endpoint="vault_owner_picture")
+    def owner_picture():
+        if request.content_length is None or request.content_length > 6 * 1024 * 1024:
+            abort(413)
+        _require_csrf()
+        path = request.form.get("profile_href", "")
+        who = verified_nominator_hash()
+        with session_factory.begin() as db:
+            if not _owner_for(db, path, who):
+                abort(403)
+            if not _profile_for_path(path, session_factory):
+                abort(404)
+            picture = db.get(VaultProfilePicture, path)
+            action = request.form.get("action")
+            if action == "remove":
+                if picture:
+                    db.delete(picture)
+            elif action == "upload":
+                file = request.files.get("picture")
+                if not file:
+                    abort(400)
+                raw = file.read(5 * 1024 * 1024 + 1)
+                if len(raw) > 5 * 1024 * 1024:
+                    abort(413)
+                try:
+                    x, y = (float(request.form.get(k, "0.5")) for k in ("crop_x", "crop_y"))
+                    if not 0 <= x <= 1 or not 0 <= y <= 1:
+                        raise ValueError("Invalid crop")
+                    data = _process_picture(raw, x, y)
+                except (ValueError, OSError, Image.DecompressionBombError, UnidentifiedImageError):
+                    flash("Invalid image. Choose a JPG, PNG or WEBP under 5 MB and 20 megapixels.", "profile-edit")
+                    return redirect(url_for("vault_owner_profile_editor", profile=path), code=303)
+                if picture:
+                    picture.image = data
+                    picture.updated_at = datetime.utcnow()
+                else:
+                    db.add(VaultProfilePicture(profile_href=path, image=data))
+            else:
+                abort(400)
+        flash("Profile picture updated.", "profile-edit")
+        return redirect(url_for("vault_owner_profile_editor", profile=path), code=303)
+
+    @app.post("/admin/profile-picture/remove", endpoint="admin_remove_profile_picture")
+    @admin_required
+    def admin_remove_picture():
+        _require_csrf()
+        path = request.form.get("profile_href", "")
+        with session_factory.begin() as db:
+            picture = db.get(VaultProfilePicture, path)
+            if picture:
+                db.delete(picture)
+        flash("Uploaded profile picture removed.", "profile-edit")
+        return redirect(url_for("admin_profile_edits"), code=303)
 
     @app.post("/my/profile/edit", endpoint="vault_owner_profile_submit")
     def submit_profile_edit():
@@ -240,7 +330,7 @@ def install_profile_owner_editor(app, session_factory, admin_required):
                 return redirect(url_for("vault_owner_profile_editor", profile=path), code=303)
             try:
                 data = _clean_fields(
-                    request.form, path,
+                    {**request.form.to_dict(), "photo_url": _published(db, path)["photo_url"]}, path,
                     lambda target: _profile_for_path(target, session_factory),
                 )
             except ValueError as exc:
