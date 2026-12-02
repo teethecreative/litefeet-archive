@@ -6,6 +6,8 @@ the same access used to moderate their public profile Wall.
 """
 from datetime import datetime, timedelta
 import secrets
+import os
+import requests
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy import Column, DateTime, Integer, String, Text
@@ -33,9 +35,16 @@ class VaultProfileClaim(Base):
     admin_note = Column(Text, nullable=True)
 
 
+class VaultProfileClaimIdentity(Base):
+    __tablename__ = "vault_profile_claim_identities"
+    claim_id = Column(Integer, primary_key=True)
+    first_name = Column(String(100), nullable=False)
+    last_name = Column(String(100), nullable=False)
+
+
 def install_profile_claims(app, session_factory):
     Base.metadata.create_all(bind=session_factory.kw["bind"],
-                             tables=[VaultProfileClaim.__table__])
+                             tables=[VaultProfileClaim.__table__, VaultProfileClaimIdentity.__table__])
 
     def csrf():
         return session.setdefault("vault_profile_claim_csrf", secrets.token_urlsafe(32))
@@ -64,8 +73,8 @@ def install_profile_claims(app, session_factory):
                 if owner:
                     return "owned_by_you" if who and owner.verified_email_hash == who else "claimed"
                 if who and db.query(VaultProfileClaim.id).filter_by(
-                    profile_href=path, claimant_hash=who, status="pending",
-                ).first():
+                    profile_href=path, claimant_hash=who,
+                ).filter(VaultProfileClaim.status.in_(("pending", "deferred"))).first():
                     return "pending"
             return "unclaimed"
         return {"vault_profile_claim_status": status_for}
@@ -86,21 +95,26 @@ def install_profile_claims(app, session_factory):
                 flash("Verify your email first, then return here to submit your claim.", "claim")
                 return redirect(url_for("vault_profile_claim", profile=path), code=303)
             relationship = (request.form.get("relationship") or "").strip()
-            allowed = ("representative",) if profile["is_team"] else ("self",)
+            allowed = ("representative", "other") if profile["is_team"] else ("self", "other")
             if relationship not in allowed:
                 abort(400, "Select a valid relationship to this profile.")
             explanation = " ".join((request.form.get("explanation") or "").split())
-            if not 30 <= len(explanation) <= 1500:
-                flash("Explain your connection in 30 to 1,500 characters.", "claim")
-                return redirect(url_for("vault_profile_claim", profile=path), code=303)
+            first_name = (request.form.get("first_name") or "").strip()
+            last_name = (request.form.get("last_name") or "").strip()
+            if not (1 <= len(first_name) <= 100 and 1 <= len(last_name) <= 100):
+                abort(400, "Enter your first and last name.")
+            if relationship == "other" and not 1 <= len(explanation) <= 1500:
+                abort(400, "Please specify your relationship.")
+            if relationship != "other":
+                explanation = ""
 
             with session_factory.begin() as db:
                 owner = current_owner(db, path)
                 if owner and owner.verified_email_hash == who:
                     flash("You already have approved owner access.", "claim")
                 elif db.query(VaultProfileClaim.id).filter_by(
-                    profile_href=path, claimant_hash=who, status="pending",
-                ).first():
+                    profile_href=path, claimant_hash=who,
+                ).filter(VaultProfileClaim.status.in_(("pending", "deferred"))).first():
                     flash("Your existing claim is awaiting review.", "claim")
                 else:
                     recent = db.query(VaultProfileClaim.id).filter(
@@ -112,16 +126,23 @@ def install_profile_claims(app, session_factory):
                     contact = db.get(DCANominationContact, who)
                     if not contact or not contact.email_address:
                         abort(403, "Verify your email again before claiming a profile.")
-                    db.add(VaultProfileClaim(
+                    claim = VaultProfileClaim(
                         profile_href=path, claimant_hash=who,
                         masked_email=_mask_email(contact.email_address),
                         relationship=relationship, explanation=explanation,
                         status="pending", created_at=datetime.utcnow(),
-                    ))
+                    )
+                    if (request.form.get("email") or "").strip().casefold() != contact.email_address.strip().casefold():
+                        abort(400, "Use your verified email address.")
+                    db.add(claim)
+                    db.flush()
+                    db.add(VaultProfileClaimIdentity(claim_id=claim.id, first_name=first_name, last_name=last_name))
                     flash("Claim submitted for administrator review. Your profile is unchanged.", "claim")
             return redirect(url_for("vault_profile_claim", profile=path), code=303)
 
         with session_factory() as db:
+            contact = db.get(DCANominationContact, who) if who else None
+            email = contact.email_address if contact else ""
             owner = current_owner(db, path)
             own_claim = (db.query(VaultProfileClaim)
                          .filter_by(profile_href=path, claimant_hash=who)
@@ -135,7 +156,7 @@ def install_profile_claims(app, session_factory):
                                   created_at=own_claim.created_at) if own_claim else None
         response = render_template(
             "profile_claim_request.html", profile=profile, owner_status=status,
-            own_claim=existing_claim, verified=bool(who), csrf_token=csrf_token,
+            own_claim=existing_claim, verified=bool(who), csrf_token=csrf_token, email=email,
         )
         return response, 200, {"Cache-Control": "private, no-store",
                                "X-Robots-Tag": "noindex, nofollow"}
@@ -145,7 +166,7 @@ def install_profile_claims(app, session_factory):
         if not session.get("ledger_admin_authenticated"):
             return redirect(url_for("admin_login"))
         view = request.args.get("view", "pending")
-        if view not in ("pending", "approved", "rejected", "all"):
+        if view not in ("pending", "approved", "rejected", "deferred", "all"):
             abort(400)
         with session_factory() as db:
             q = db.query(VaultProfileClaim)
@@ -154,6 +175,8 @@ def install_profile_claims(app, session_factory):
             rows = q.order_by(VaultProfileClaim.created_at.desc()).limit(200).all()
             claims = [dict(id=x.id, profile_href=x.profile_href,
                            masked_email=x.masked_email, relationship=x.relationship,
+                           identity=db.get(VaultProfileClaimIdentity, x.id),
+                           email=(contact.email_address if (contact := db.get(DCANominationContact, x.claimant_hash)) else x.masked_email),
                            explanation=x.explanation, status=x.status,
                            created_at=x.created_at, resolved_at=x.resolved_at,
                            admin_note=x.admin_note,
@@ -171,7 +194,7 @@ def install_profile_claims(app, session_factory):
             abort(403)
         require_csrf()
         decision = request.form.get("decision")
-        if decision not in ("approved", "rejected"):
+        if decision not in ("approved", "rejected", "deferred"):
             abort(400)
         note = (request.form.get("admin_note") or "").strip()[:1000]
         now = datetime.utcnow()
@@ -179,7 +202,7 @@ def install_profile_claims(app, session_factory):
             claim = db.get(VaultProfileClaim, claim_id)
             if claim is None:
                 abort(404)
-            if claim.status != "pending":
+            if claim.status not in ("pending", "deferred"):
                 flash("This claim has already been resolved.", "claim")
                 return redirect(url_for("admin_profile_claims", view="all"), code=303)
             if _profile_for_path(claim.profile_href, session_factory) is None:
@@ -208,5 +231,24 @@ def install_profile_claims(app, session_factory):
             claim.status = decision
             claim.resolved_at = now
             claim.admin_note = note or None
+            contact = db.get(DCANominationContact, claim.claimant_hash)
+            recipient = contact.email_address if contact else None
+            profile_path = claim.profile_href
+        # Deliver only after the decision transaction has committed.
+        status_text = {"approved": "approved", "rejected": "declined", "deferred": "still under review"}[decision]
+        try:
+            key = os.getenv("RESEND_API_KEY", "").strip()
+            sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
+            if not recipient or not key or not sender:
+                raise ValueError("Missing delivery configuration")
+            response = requests.post("https://api.resend.com/emails",
+                json={"from": sender, "to": [recipient],
+                      "subject": "LiteFeet Vault profile claim update",
+                      "text": f"Your claim for {profile_path} is {status_text}.\n\nAdministrator note: {note or 'No additional note.'}"},
+                headers={"Authorization": "Bearer " + key}, timeout=10)
+            response.raise_for_status()
+        except (requests.RequestException, ValueError):
+            app.logger.warning("Profile claim decision email delivery failed for claim %s", claim_id)
+            flash("Decision saved, but the email could not be sent. Contact the claimant directly.", "claim")
         flash("Profile claim " + decision + ".", "claim")
         return redirect(url_for("admin_profile_claims"), code=303)

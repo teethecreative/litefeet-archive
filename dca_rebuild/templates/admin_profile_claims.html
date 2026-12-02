@@ -47,7 +47,7 @@ html body.ledger-admin main.lfv-claim-admin .claim-actions button{padding:8px 0!
 <p>Verify identity or team authorization before approving ownership.</p>
 </header>
 <nav class="claim-filters" aria-label="Claim status">
-{% for tab in ['pending','approved','rejected','all'] %}
+{% for tab in ['pending','approved','rejected','deferred','all'] %}
 <a href="{{ url_for('admin_profile_claims',view=tab) }}" {% if view == tab %}aria-current="page"{% endif %}>{{ tab|title }}</a>
 {% endfor %}
 </nav>
@@ -59,6 +59,8 @@ html body.ledger-admin main.lfv-claim-admin .claim-actions button{padding:8px 0!
 <li class="claim-row">
 <div class="claim-person">
 <p><a class="claim-link" href="{{ claim.profile_href }}"><strong>{{ claim.profile_href.rstrip('/').split('/')[-1]|replace('-', ' ')|replace('_', ' ')|title }}</strong></a></p>
+{% if claim.identity %}<p>{{ claim.identity.first_name }} {{ claim.identity.last_name }}</p>{% endif %}
+<p class="claim-meta">{{ claim.email }}</p>
 <p class="claim-meta">{{ claim.relationship|replace('_',' ')|title }} · {{ claim.masked_email }}</p>
 <p class="claim-meta"><time datetime="{{ claim.created_at.isoformat() }}">{{ claim.created_at.strftime('%b %d, %Y') }}</time></p>
 </div>
@@ -69,14 +71,15 @@ html body.ledger-admin main.lfv-claim-admin .claim-actions button{padding:8px 0!
 </div>
 <div class="claim-status">{{ claim.status|title }}</div>
 <div class="claim-review">
-{% if claim.status == 'pending' %}
+{% if claim.status in ['pending','deferred'] %}
 <form method="post" action="{{ url_for('admin_profile_claim_decision',claim_id=claim.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <div class="claim-actions">
 <button name="decision" value="approved" type="submit" aria-label="Approve claim" {% if claim.conflicting_owner %}disabled{% endif %}>Approve</button>
-<button name="decision" value="rejected" type="submit" aria-label="Reject claim">Reject</button>
+<button name="decision" value="rejected" type="submit" aria-label="Reject claim">Decline</button>
+<button name="decision" value="deferred" type="submit">Keep under review</button>
 </div>
-<details class="claim-note"><summary>Add note (optional)</summary><label for="note-{{ claim.id }}">Review note</label><textarea id="note-{{ claim.id }}" name="admin_note" rows="2" maxlength="1000"></textarea></details>
+<details class="claim-note"><summary>Add note (optional)</summary><label for="note-{{ claim.id }}">Review note (emailed to claimant)</label><textarea id="note-{{ claim.id }}" name="admin_note" rows="2" maxlength="1000"></textarea></details>
 </form>
 {% elif claim.resolved_at %}<p class="claim-meta">Reviewed {{ claim.resolved_at.strftime('%b %d, %Y') }}</p>{% else %}<span>—</span>{% endif %}
 </div>
