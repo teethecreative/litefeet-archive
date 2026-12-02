@@ -7,9 +7,13 @@ from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 import secrets
+import os
+import requests
 
 from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
-from sqlalchemy import or_
+from sqlalchemy import or_, Column, Integer, String, Text, DateTime
+from dca_rebuild.models import Base, DCANominationContact
+from dca_rebuild.email_verification import verified_nominator_hash
 
 from dca_rebuild.models import (
     VaultGatheringSubmission, LFAArchiveSubmission, DCANewCategorySuggestion,
@@ -21,6 +25,22 @@ from dca_rebuild.profile_claims import VaultProfileClaim
 from dca_rebuild.profile_owner_editor import VaultProfileEditRequest
 from dca_rebuild.profile_wall import VaultProfileWallPost
 from dca_rebuild.final_voting import START, now as final_voting_now, Candidate, WriteIn
+
+class VaultFeedbackReply(Base):
+    __tablename__ = "vault_feedback_replies"
+    id = Column(Integer, primary_key=True)
+    feedback_id = Column(Integer, nullable=False, index=True)
+    recipient = Column(String(255), nullable=False)
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    status = Column(String(20), nullable=False, default="pending")
+
+
+def feedback_time(value):
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=ZoneInfo("UTC"))
+    return value.astimezone(ZoneInfo("America/New_York")).strftime("%b %d, %Y %I:%M:%S %p %Z")
+
 
 AREAS = ("site", "archive", "awards", "events", "music", "lock-in", "other")
 DEVELOPMENT_STATES = ("needs_review", "needs_work", "planned", "active", "done", "not_planned")
@@ -86,6 +106,7 @@ def _clamp_page():
 def install_admin_workspace(app, ns):
     # Read the active session factory at request time for isolated test databases.
     admin_required = ns["admin_login_required"]
+    VaultFeedbackReply.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
 
     @app.get("/admin/review-queue", endpoint="admin_vault_review_queue")
     @admin_required
@@ -158,10 +179,11 @@ def install_admin_workspace(app, ns):
                 VaultDevelopmentFeedback.status == "new").order_by(
                 VaultDevelopmentFeedback.created_at.asc(),
                 VaultDevelopmentFeedback.id.asc()).limit(25).all()
+            replies = {row.id: db.query(VaultFeedbackReply).filter_by(feedback_id=row.id).order_by(VaultFeedbackReply.id.desc()).all() for row in feedback}
             counts = {s: db.query(VaultDevelopmentItem).filter_by(status=s).count()
                       for s in DEVELOPMENT_STATES}
         return render_template("admin_workspace_development.html", items=items,
-                               feedback=feedback, counts=counts, total=total,
+                               feedback=feedback, replies=replies, feedback_time=feedback_time, counts=counts, total=total,
                                state=state, area=area, page=page,
                                pages=(total + PAGE_SIZE - 1) // PAGE_SIZE,
                                states=DEVELOPMENT_STATES, areas=AREAS,
@@ -197,6 +219,47 @@ def install_admin_workspace(app, ns):
             item.updated_at = datetime.utcnow()
         flash("Development status saved.", "admin")
         return redirect(url_for("admin_vault_development"), code=303)
+
+    @app.post("/admin/development/feedback/<int:feedback_id>/reply",
+              endpoint="admin_vault_feedback_reply")
+    @admin_required
+    def feedback_reply(feedback_id):
+        _require_admin_token()
+        message = (request.form.get("message") or "").strip()
+        if not message or len(message) > 3000:
+            abort(400)
+        with ns["SessionLocal"].begin() as db:
+            entry = db.get(VaultDevelopmentFeedback, feedback_id)
+            if not entry:
+                abort(404)
+            if not entry.contact_email:
+                flash("No contact email was recorded for this feedback.", "admin")
+                return redirect(url_for("admin_vault_development") + "#community-feedback", code=303)
+            recipient = entry.contact_email
+            title = entry.title
+            reply = VaultFeedbackReply(feedback_id=feedback_id, recipient=recipient, message=message)
+            db.add(reply)
+            db.flush()
+            reply_id = reply.id
+        sent = False
+        try:
+            key = os.getenv("RESEND_API_KEY", "").strip()
+            sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
+            if not key or not sender:
+                raise ValueError("Email unavailable")
+            response = requests.post("https://api.resend.com/emails",
+                json={"from": sender, "to": [recipient], "subject": "LiteFeet Vault feedback #" + str(feedback_id),
+                      "text": "Regarding your feedback: " + title + "\\n\\n" + message},
+                headers={"Authorization": "Bearer " + key, "Idempotency-Key": "vault-feedback-reply-" + str(reply_id)},
+                timeout=10)
+            response.raise_for_status()
+            sent = True
+        except (requests.RequestException, ValueError):
+            app.logger.warning("Feedback reply delivery failed: %s", reply_id)
+        with ns["SessionLocal"].begin() as db:
+            db.get(VaultFeedbackReply, reply_id).status = "sent" if sent else "failed"
+        flash("Reply emailed." if sent else "Reply saved but email delivery failed.", "admin")
+        return redirect(url_for("admin_vault_development") + "#community-feedback", code=303)
 
     @app.post("/admin/development/feedback/<int:feedback_id>/decision",
               endpoint="admin_vault_feedback_decision")
@@ -266,6 +329,10 @@ def install_admin_workspace(app, ns):
                 abort(400)
             details = "Reported from: " + parsed.path + "\n\n" + details
         with ns["SessionLocal"].begin() as db:
+            who = verified_nominator_hash()
+            contact = db.get(DCANominationContact, who) if who else None
+            if contact and contact.email_address:
+                email = contact.email_address
             db.add(VaultDevelopmentFeedback(title=title, details=details,
                                             area=area, contact_email=email or None))
         session["vault_development_feedback_at"] = now.isoformat()
