@@ -69,6 +69,7 @@
 {% endif %}
 </form>
 <aside class="lf-ballot-sidebar">
+{% if public_ballot_count is defined %}<section aria-label="Community participation"><h2>Community participation</h2><strong class="lf-ballot-date">{{ "{:,}".format(public_ballot_count) }}</strong><p>Total ballots submitted</p><p>As of {{ ballot_count_as_of.strftime("%B %d, %Y") }} · 12:00 AM ET</p><p>Updated nightly at midnight.</p></section>{% endif %}
 <section><h2>Voting ends</h2><strong class="lf-ballot-date">December 31</strong><p>11:59 PM · New York time</p></section>
 <section><h2>How to vote</h2><ol><li>Verify your email.</li><li>Choose your nominees.</li><li>Submit your ballot.</li></ol><p>Vote again every 24 hours. Skipped categories wait until your next ballot.</p></section>
 <section><h2>Standings</h2><p>Listed finalist rankings refresh daily at midnight ET. Write-in names and vote totals are revealed with official results.</p><p>First-place ties go to a 72-hour runoff.</p></section>
