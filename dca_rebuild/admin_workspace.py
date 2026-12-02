@@ -20,6 +20,7 @@ from dca_rebuild.phase9e import NomineeQualificationReason9E
 from dca_rebuild.profile_claims import VaultProfileClaim
 from dca_rebuild.profile_owner_editor import VaultProfileEditRequest
 from dca_rebuild.profile_wall import VaultProfileWallPost
+from dca_rebuild.final_voting import START, now as final_voting_now, Candidate, WriteIn
 
 AREAS = ("site", "archive", "awards", "events", "music", "lock-in", "other")
 DEVELOPMENT_STATES = ("needs_review", "needs_work", "planned", "active", "done", "not_planned")
@@ -45,10 +46,17 @@ PENDING_REVIEW_SOURCES = (
 def _pending_review_summary(db):
     items, total = [], 0
     for name, model, status_field, pending_value, endpoint, kwargs in PENDING_REVIEW_SOURCES:
+        if final_voting_now() >= START and model in (DCANominee, NomineeQualificationReason9E):
+            continue
         count = db.query(model).filter(getattr(model, status_field) == pending_value).count()
         total += count
         if count:
             items.append({"name": name, "count": count, "url": url_for(endpoint, **kwargs)})
+    if final_voting_now() >= START:
+        count = db.query(Candidate).join(WriteIn, WriteIn.candidate_id == Candidate.id).filter(Candidate.active.is_(False), Candidate.disqualified_at.is_(None)).count()
+        if count:
+            total += count
+            items.append({"name": "DCA write-ins", "count": count, "url": url_for("admin_final_voting") + "#write-ins"})
     return total, items
 
 

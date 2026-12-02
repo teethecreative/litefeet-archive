@@ -6,11 +6,11 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/admin-workspace.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/admin-dca-workspace.css') }}">
 </head><body class="ledger-admin">{% include "_admin_navigation.html" %}
-<main class="lfv-admin-workspace lfv-dca-admin"><p><a href="{{ url_for('admin_final_voting') }}">Final voting management →</a></p>
+<main class="lfv-admin-workspace lfv-dca-admin"><p><a href="{{ url_for('admin_final_voting') }}">Voting results & ballot counts →</a></p>
 <nav class="lfv-dca-breadcrumb" aria-label="Admin location"><a href="{{ url_for('admin_dashboard') }}">Admin Overview</a><span aria-hidden="true"> / </span><a href="{{ url_for('admin_dca_workspace') }}">DCA 2026</a></nav>
 <header class="lfv-admin-workspace-head">
 <p class="lfv-admin-overline">AWARDS / DANCER'S CHOICE / 2026</p>
-<h1>{% if section == 'overview' %}Awards Management{% elif section == 'categories' %}2026 Categories{% elif section == 'activity' %}Nomination Activity{% elif section == 'results' %}Nomination Standings{% else %}Round 1 Survey Archive{% endif %}</h1>
+<h1>{% if section == 'overview' %}Awards Management · Nomination Archive{% elif section == 'categories' %}2026 Categories{% elif section == 'activity' %}Nomination Activity{% elif section == 'results' %}Nomination Standings{% else %}Round 1 Survey Archive{% endif %}</h1>
 <p>{% if section == 'overview' %}Current 2026 award administration, separate from the historical category-selection survey.
 {% elif section == 'categories' %}Actual 2026 category records and their official status. This is not the old yes/no category survey.
 {% elif section == 'activity' %}Individual nomination submissions, newest first. Historical imported submissions are identified.
@@ -18,21 +18,21 @@
 {% else %}The earlier 2026 Round 1 category survey, including yes/no preferences, draft selections and email activity. Historical records are preserved.{% endif %}</p>
 </header>
 <nav class="lfv-dca-tabs" aria-label="DCA administrative sections">
-{% for key,label in [('overview','Overview'),('categories','Categories'),('nominees','Nominees'),('activity','Nomination Activity'),('results','Standings'),('history','Round 1 Archive')] %}
+{% for key,label in [('overview','Overview'),('categories','Categories'),('nominees','Nominees'),('activity','Nomination Activity'),('results','Nomination Standings'),('history','Round 1 Archive')] %}
 <a href="{% if key == 'overview' %}{{ url_for('admin_dca_workspace') }}{% elif key == 'nominees' %}{{ url_for('admin_dca_nominations') }}{% else %}{{ url_for('admin_dca_workspace_section',section=key) }}{% endif %}" {% if section == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 {% if section == 'overview' %}
 <section class="lfv-dca-stats" aria-label="DCA 2026 administrative totals">
 <div><strong>{{ stats.official_total }}</strong><span>Official categories</span></div>
 <div><strong>{{ stats.nominee_total }}</strong><span>Nominee records</span></div>
-<div><strong>{{ stats.pending_nominees }}</strong><span>Nominees needing review</span></div>
+<div><strong>{{ stats.pending_nominees }}</strong><span>Historically pending nominee records</span></div>
 <div><strong>{{ stats.nomination_total }}</strong><span>Recorded nominations</span></div>
 </section>
 <section class="lfv-admin-workspace-section">
-<h2>Manage 2026</h2>
+<h2>Nomination archive</h2>
 <div class="lfv-admin-quick-links">
 <a href="{{ url_for('admin_dca_workspace_section',section='categories') }}"><strong>Categories</strong><span>View current official and other category records</span></a>
-<a href="{{ url_for('admin_dca_nominations') }}"><strong>Nominees</strong><span>Approve, reject or review nominees</span></a>
+<a href="{{ url_for('admin_dca_nominations') }}"><strong>Nominees</strong><span>Historical nominee records and decisions</span></a>
 <a href="{{ url_for('phase9e_admin_qualification_reasons') }}"><strong>Qualification evidence</strong><span>Review submitted explanations separately from nominations</span></a>
 <a href="{{ url_for('admin_dca_workspace_section',section='activity') }}"><strong>Nomination Activity</strong><span>Review individual submission history without exposing personal identifiers</span></a>
 <a href="{{ url_for('admin_dca_workspace_section',section='results') }}"><strong>Standings</strong><span>Nomination totals; not winners or final vote results</span></a>

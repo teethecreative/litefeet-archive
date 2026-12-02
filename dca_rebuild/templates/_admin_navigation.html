@@ -36,62 +36,27 @@
 
 
     <div class="ledger-admin-nav__links">
-
-        <a href="{{ url_for('admin_dashboard') }}" {% if request.endpoint == 'admin_dashboard' %}aria-current="page"{% endif %}>
-            OVERVIEW
-        </a>
-        <a href="{{ url_for('admin_vault_development') }}" {% if request.endpoint == 'admin_vault_development' %}aria-current="page"{% endif %}>DEVELOPMENT</a>
-
-        <a
-            href="{{ url_for('admin_archive_contributions') }}"
-            data-admin-section="archive"
-        >
-            ARCHIVE
-        </a>
-
-        <details class="lf-admin-awards-dropdown">
-          <summary{% if request.endpoint in ['admin_dca_workspace','admin_dca_workspace_section','admin_round1','admin_dca_nominations'] %} aria-current="page"{% endif %}>AWARDS <span aria-hidden="true">▾</span></summary>
-          <div class="lf-admin-awards-dropdown__menu">
-            <a href="{{ url_for('admin_dca_workspace') }}">DCA 2026 · Overview</a>
-            <a href="{{ url_for('admin_dca_workspace_section',section='categories') }}">DCA 2026 · Categories</a>
-            <a href="{{ url_for('admin_dca_nominations') }}">DCA 2026 · Nominees</a>
-            <a href="{{ url_for('admin_dca_workspace_section',section='activity') }}">DCA 2026 · Nomination Activity</a>
-            <a href="{{ url_for('admin_dca_workspace_section',section='results') }}">DCA 2026 · Standings</a>
-            <a href="{{ url_for('admin_dca_workspace_section',section='history') }}">Round 1 · Survey Archive</a>
-            <a href="{{ url_for('admin_lfa_submissions') }}">LiteFeet Awards · Submissions</a>
-          </div>
-        </details>
-
-        <a
-            href="{{ url_for('admin_dashboard') }}#community"
-            data-admin-section="community"
-        >
-            COMMUNITY
-        </a>
-
-        <a href="{{ url_for('admin_world_record') }}" {% if request.endpoint in ['admin_world_record','admin_world_record_status'] %}aria-current="page"{% endif %}>WORLD RECORD</a>
-
-        <a href="{{ url_for('admin_beta_features') }}">
-            BETA
-        </a>
-
-
-<a href="{{ url_for('admin_vault_gatherings') }}" {% if request.endpoint in ['admin_vault_gatherings','admin_vault_gathering_edit'] %}aria-current="page"{% endif %}>EVENT SUBMISSIONS</a>
-<a href="{{ url_for('vault_admin_hosts') }}">EVENT HOSTS</a>
-<a href="{{ url_for('admin_profile_edits') }}">PROFILE EDITS</a>
-<a href="{{ url_for('admin_profile_walls') }}">PROFILE WALLS</a>
-<a href="{{ url_for('admin_analytics') }}">ANALYTICS</a>
-<a
-            href="{{ url_for('admin_dashboard') }}#system"
-            data-admin-section="system"
-        >
-            SYSTEM
-        </a>
-
-        <a href="{{ url_for('index') }}">
-            VIEW SITE <svg class="lfv-link-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-        </a>
-
+<a href="{{ url_for('admin_dashboard') }}">OVERVIEW</a>
+<a href="{{ url_for('admin_dashboard') }}#needs-attention">REVIEW QUEUE</a>
+<details class="lf-admin-awards-dropdown"><summary>VAULT <span aria-hidden="true">▾</span></summary><div class="lf-admin-awards-dropdown__menu"><a href="{{ url_for('admin_archive_contributions') }}">Archive submissions</a>
+<a href="{{ url_for('admin_vault_auxiliary_review') }}">Archive & Lock In</a>
+<a href="{{ url_for('admin_vault_gatherings') }}">Events</a>
+<a href="{{ url_for('vault_admin_hosts') }}">Event hosts</a>
+<a href="{{ url_for('admin_world_record') }}">World record</a>
+<a href="{{ url_for('admin_lfa_submissions') }}">LiteFeet Awards</a></div></details>
+<details class="lf-admin-awards-dropdown"><summary>USERS & PROFILES <span aria-hidden="true">▾</span></summary><div class="lf-admin-awards-dropdown__menu"><a href="{{ url_for('admin_profile_claims') }}">Profile claims</a>
+<a href="{{ url_for('admin_profile_edits') }}">Profile edits</a>
+<a href="{{ url_for('admin_profile_walls') }}">Profile walls</a>
+<a href="{{ url_for('admin_dashboard') }}#workspace-links">Community tools</a></div></details>
+<details class="lf-admin-awards-dropdown"><summary>DCA <span aria-hidden="true">▾</span></summary><div class="lf-admin-awards-dropdown__menu"><a href="{{ url_for('admin_final_voting') }}">Voting results & ballots</a>
+<a href="{{ url_for('admin_dca_workspace') }}">Nomination archive</a>
+<a href="{{ url_for('admin_dca_workspace_section',section='categories') }}">Categories</a>
+<a href="{{ url_for('admin_dca_workspace_section',section='history') }}">Round 1 archive</a></div></details>
+<details class="lf-admin-awards-dropdown"><summary>SETTINGS & TOOLS <span aria-hidden="true">▾</span></summary><div class="lf-admin-awards-dropdown__menu"><a href="{{ url_for('admin_vault_development') }}">Development</a>
+<a href="{{ url_for('admin_beta_features') }}">Beta & feedback</a>
+<a href="{{ url_for('admin_analytics') }}">Analytics</a>
+<a href="{{ url_for('admin_vault_activity') }}">Activity history</a>
+<a href="{{ url_for('index') }}">View site</a></div></details>
     </div>
 
 </nav>

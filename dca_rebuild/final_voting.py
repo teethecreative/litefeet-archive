@@ -311,4 +311,12 @@ def install_final_voting(app,ns):
             contacts={c.submitter_hash:c.email_address for c in db.query(DCANominationContact).filter(DCANominationContact.submitter_hash.in_([b.voter for v,b in records])).all()} if records else {}
             pending=db.query(Candidate,Category).join(WriteIn,WriteIn.candidate_id==Candidate.id).join(Category,Category.id==Candidate.category_id).filter(Candidate.active.is_(False),Candidate.disqualified_at.is_(None)).order_by(Category.position,Candidate.name).all()
             totals=tally(db)
-            return render_template("dca_final_admin.html",categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf(),pending_writeins=[dict(id=p.id,name=p.name,category=c.name,total=totals.get(p.id,0)) for p,c in pending])
+            summary = dict(
+                ballots=db.query(Ballot).count(),
+                voters=db.query(func.count(func.distinct(Ballot.voter))).scalar() or 0,
+                votes=db.query(Vote).count(),
+                today=db.query(Ballot).filter(Ballot.submitted_at >= midnight(t)).count(),
+                invalidated=db.query(Vote).filter(Vote.invalidated_at.isnot(None)).count(),
+            )
+            category_counts = dict(db.query(Vote.category_id, func.count(Vote.id)).filter(Vote.invalidated_at.is_(None)).group_by(Vote.category_id).all())
+            return render_template("dca_final_admin.html",summary=summary,category_counts=category_counts,categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf(),pending_writeins=[dict(id=p.id,name=p.name,category=c.name,total=totals.get(p.id,0)) for p,c in pending])
