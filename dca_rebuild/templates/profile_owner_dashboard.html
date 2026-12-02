@@ -26,7 +26,7 @@
 {% include "_navigation.html" %}
 <main class="lfv-owner-dashboard">
 <p>THE LITEFEET VAULT / MY PROFILE</p><h1>Manage My Profile</h1>
-<p>Customize your presentation without editing the documented history, awards, battles, or archive sources. Edits appear publicly after Vault administrator approval.</p>
+<p>Customize your presentation without editing the documented history, awards, battles, or archive sources. Profile pictures publish immediately. Other edits appear publicly after Vault administrator approval.</p>
 <div class="lfv-owner-tools"><a href="{{ url_for('vault_wall_owner_queue') }}">Review Wall posts</a>
 {% if selected %}<a href="{{ selected }}">View public profile</a>{% endif %}</div>
 {% for notice in get_flashed_messages(category_filter=['profile-edit']) %}<div class="lfv-owner-notice" role="status">{{ notice }}</div>{% endfor %}
@@ -48,6 +48,30 @@
 {% elif last and last.status == 'approved' %}
 <p class="lfv-owner-help">Your most recent profile edits were approved.</p>
 {% endif %}
+<section class="lfv-owner-card"><h2>Profile picture</h2>
+<p>Upload a photo to appear on your public profile. JPG, PNG or WEBP, up to 5 MB. Your historical archive images will not change.</p>
+<img id="picture-preview" alt="Profile picture preview" {% if has_picture %}src="{{ url_for('vault_profile_picture', profile=selected) }}"{% elif fields.photo_url %}src="{{ fields.photo_url }}"{% else %}hidden{% endif %} style="width:144px;height:144px;object-fit:cover;border-radius:50%">
+<form class="lfv-owner-form" method="post" enctype="multipart/form-data" action="{{ url_for('vault_owner_picture') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="profile_href" value="{{ selected }}">
+<label class="wide">Choose picture<input id="picture-file" name="picture" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+<label>Horizontal crop position<input id="crop-x" name="crop_x" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+<label>Vertical crop position<input id="crop-y" name="crop_y" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+<button name="action" value="upload" type="submit">Save profile picture</button>
+</form>
+{% if has_picture %}<form method="post" action="{{ url_for('vault_owner_picture') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="profile_href" value="{{ selected }}">
+<button name="action" value="remove" type="submit">Remove uploaded picture</button></form>{% endif %}
+<script>
+(function(){
+const file=document.getElementById('picture-file'), preview=document.getElementById('picture-preview'), x=document.getElementById('crop-x'), y=document.getElementById('crop-y');
+let objectUrl;
+file.addEventListener('change',()=>{if(!file.files.length)return;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(file.files[0]);preview.src=objectUrl;preview.hidden=false;});
+function position(){preview.style.objectPosition=(Number(x.value)*100)+'% '+(Number(y.value)*100)+'%';}
+x.addEventListener('input',position);y.addEventListener('input',position);
+})();
+</script>
+</section>
 <section class="lfv-owner-card"><h2>Profile presentation</h2>
 <form class="lfv-owner-form" method="post" action="{{ url_for('vault_owner_profile_submit') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -64,9 +88,7 @@
 <textarea name="influences" rows="3" maxlength="400" {% if pending %}disabled{% endif %}>{{ fields.influences }}</textarea></label>
 <label class="wide">Interests
 <textarea name="interests" rows="3" maxlength="400" {% if pending %}disabled{% endif %}>{{ fields.interests }}</textarea></label>
-<label class="wide">Profile photo URL
-<input name="photo_url" type="url" maxlength="1200" value="{{ fields.photo_url }}" placeholder="https://example.com/photo.jpg" {% if pending %}disabled{% endif %}>
-<span class="lfv-owner-help">For now, use a direct HTTPS image link ending in .jpg, .jpeg, .png, .webp or .gif. Uploads will be added separately.</span></label>
+
 <label class="wide">Featured Dance Circle — up to eight profiles
 <textarea name="featured_connections" rows="5" maxlength="2400" {% if pending %}disabled{% endif %} placeholder="/people/example-one&#10;/people/example-two">{{ fields.featured_connections|join('\n') }}</textarea>
 <span class="lfv-owner-help">Enter one published Vault profile path per line. These are featured connections, not claims of verified team membership.</span></label>
