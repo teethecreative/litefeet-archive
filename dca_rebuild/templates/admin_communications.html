@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Communications | The LiteFeet Vault</title><link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/admin-workspace.css') }}"></head><body class="ledger-admin">{% include "_admin_navigation.html" %}<main class="lfv-admin-workspace">
+<h1>Communications</h1>
+<p>Contact directory · Live records, deduplicated by email. Verification and prior outreach are not newsletter consent.</p>
+<div class="comm-stats">
+{% for label, value in [('Unique contacts', stats.total), ('Recorded verifications', stats.verified), ('Active subscribers', stats.subscribed), ('Suppressed', stats.suppressed), ('Outreach contacts', stats.outreach)] %}
+<div><small>{{ label }}</small><strong>{{ value or 0 }}</strong></div>
+{% endfor %}
+</div>
+<form method="get" class="comm-filter">
+<label>Search <input name="q" value="{{ q }}" placeholder="Email or source"></label>
+<label>Subscription <select name="status">{% for value,label in [('all','All contacts'),('subscribed','Subscribed'),('unknown','No recorded opt-in'),('suppressed','Suppressed'),('outreach','Dance studios & organizations')] %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<button type="submit">Filter</button>
+</form>
+<p>{{ total }} matching contacts · Page {{ page }} of {{ pages }}</p>
+<div class="comm-scroll"><table class="comm-table"><thead><tr><th>Email</th><th>Sources</th><th>Verification</th><th>Subscription</th></tr></thead><tbody>
+{% for row in rows %}<tr><td>{{ row.email }}</td><td>{{ row.sources }}</td><td>{{ 'Completed' if row.verified else 'Not confirmed' }}</td><td>{{ 'Suppressed' if row.suppressed else 'Subscribed' if row.subscribed else 'No recorded opt-in' }}</td></tr>
+{% else %}<tr><td colspan="4">No matching contacts.</td></tr>{% endfor %}
+</tbody></table></div>
+<nav class="comm-pagination" aria-label="Contact pages">{% if page > 1 %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, page=page-1) }}">Previous</a>{% endif %}{% if page < pages %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, page=page+1) }}">Next</a>{% endif %}</nav>
+<p><small>Outreach contacts have no known delivery failure in the checked campaign; delivery is not guaranteed. Campaign sending is not enabled on this screen. Only active, non-suppressed subscribers should receive newsletter campaigns. Verification reflects retained, completed code records, not all historical verification activity.</small></p>
+<style>
+.comm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:18px 0}.comm-stats>div{border:1px solid #8590a455;padding:14px;border-radius:8px}.comm-stats strong{display:block;font-size:28px;margin-top:4px}.comm-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:16px 0}.comm-filter label{display:grid;gap:4px}.comm-scroll{overflow-x:auto;max-height:620px}.comm-table{border-collapse:collapse;width:100%}.comm-table th,.comm-table td{text-align:left;padding:10px;border-bottom:1px solid #8590a455;overflow-wrap:anywhere;vertical-align:top}.comm-pagination{display:flex;gap:20px;margin:16px 0}
+</style>
+</main><script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script></body></html>
