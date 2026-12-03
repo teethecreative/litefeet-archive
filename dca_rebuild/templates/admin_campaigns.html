@@ -3,7 +3,7 @@
 <body class="ledger-admin">{% include "_admin_navigation.html" %}<main class="lfv-admin-workspace">
 <header class="lfv-admin-workspace-head"><h1>Email Campaigns</h1><p>Create announcements, review recipients and send through the Vault's email service.</p></header>
 {% for message in get_flashed_messages(category_filter=['admin']) %}<p class="lfv-admin-workspace-flash" role="status">{{ message }}</p>{% endfor %}
-{% if not configured %}<p class="lfv-admin-workspace-flash">Live sending requires the Resend sender configuration and an approved business mailing address. Drafts and configured test sending remain available.</p>{% endif %}
+{% if not configured %}<div class="lfv-admin-workspace-flash"><strong>Campaign setup</strong>{% if not sender_ready %}<p>Email sender configuration is missing. Check the existing Resend settings in Render.</p>{% else %}<p>Email sender configured. Test emails are available.</p>{% endif %}{% if not postal_ready %}<p>Add the Vault's business mailing address to the email footer before sending a live campaign.</p>{% endif %}</div>{% endif %}
 <section class="lfv-admin-workspace-section"><div class="lfv-admin-workspace-heading"><div><p class="lfv-admin-overline">COMMUNICATIONS / COMPOSER</p><h2>{{ 'Edit campaign' if selected and selected.status=='draft' else 'New campaign' }}</h2></div><a href="{{ url_for('admin_vault_communications') }}">Contact directory</a></div>
 {% set draft = selected if selected and selected.status=='draft' else none %}
 <form method="post" class="campaign-editor" action="{{ url_for('admin_vault_campaigns') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if draft %}<input type="hidden" name="campaign_id" value="{{ draft.id }}">{% endif %}
