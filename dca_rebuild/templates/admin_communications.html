@@ -5,7 +5,7 @@
 <div><small>{{ label }}</small><strong>{{ value or 0 }}</strong></div>
 {% endfor %}
 </div>
-<section class="lfv-admin-workspace-section comm-directory"><div class="lfv-admin-workspace-heading"><div><p class="lfv-admin-overline">COMMUNICATIONS / CONTACTS</p><h2>Contact Directory</h2></div><a href="{{ url_for('admin_dashboard') }}">Back to overview</a></div>
+<section class="lfv-admin-workspace-section comm-directory"><div class="lfv-admin-workspace-heading"><div><p class="lfv-admin-overline">COMMUNICATIONS / CONTACTS</p><h2>Contact Directory</h2></div><div><a class="lfv-admin-primary" href="{{ url_for('admin_vault_campaigns') }}">Email campaigns</a> <a href="{{ url_for('admin_dashboard') }}">Back to overview</a></div></div>
 <form method="get" class="lfv-admin-workspace-filters">
 <label>Search <input name="q" value="{{ q }}" placeholder="Name, email, team or source"></label>
 <label>Subscription <select name="status">{% for value,label in [('all','All contacts'),('subscribed','Subscribed'),('unknown','No recorded opt-in'),('suppressed','Suppressed'),('outreach','Historical Vault & DCA Community')] %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
@@ -24,7 +24,7 @@
 </tbody></table></div>
 <nav class="lfv-admin-workspace-pagination" aria-label="Contact pages">{% if page > 1 %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page+1) }}">Next</a>{% endif %}</nav></section>
 <section class="lfv-admin-workspace-section" id="comm-demographics"><h2>Audience demographics</h2><p>Recorded contact attributes only. Missing information is not inferred. Counts cover the full directory, including suppressed contacts.</p><div class="comm-stats">{% for field,label in [('location','Location'),('team','Team affiliation')] %}<div><h3>{{ label }}</h3>{% for value,count in demographic_counts[field] %}<p>{{ value }} · {{ count }}</p>{% endfor %}</div>{% endfor %}</div></section>
-<p><small>Historical contacts were checked against available delivery failure notices; delivery is not guaranteed. Campaign sending is not enabled on this screen. Only active, non-suppressed subscribers should receive newsletter campaigns. Verification reflects retained, completed code records, not all historical verification activity.</small></p>
+<p><small>Historical contacts were checked against available delivery failure notices; delivery is not guaranteed. Use Email campaigns to compose and send to eligible subscribers. Only active, non-suppressed subscribers should receive newsletter campaigns. Verification reflects retained, completed code records, not all historical verification activity.</small></p>
 <style>
 .comm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:18px 0 26px}.comm-stats>div{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--gold);padding:16px;border-radius:5px}.comm-stats strong{display:block;font-size:28px;margin-top:6px}
 .comm-scroll{max-height:620px;overflow:auto}
