@@ -108,6 +108,48 @@ def install_admin_workspace(app, ns):
     admin_required = ns["admin_login_required"]
     VaultFeedbackReply.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
 
+
+    @app.get("/admin/communications", endpoint="admin_vault_communications")
+    @admin_required
+    def communications():
+        import json
+        from sqlalchemy import text
+        q = request.args.get("q", "").strip()[:200].lower()
+        status = request.args.get("status", "all")
+        if status not in ("all", "subscribed", "unknown", "suppressed", "outreach"):
+            abort(400)
+        page = max(1, request.args.get("page", 1, type=int))
+        sql = """WITH sources AS (
+            SELECT email, 'Registered account' AS source, 0 AS verified, 0 AS subscribed, 0 AS suppressed FROM archive_users
+            UNION ALL SELECT email_address, 'Verification', CASE WHEN used_at IS NOT NULL THEN 1 ELSE 0 END, 0, 0 FROM vault_email_verification_codes
+            UNION ALL SELECT email_address, 'Nomination contact', 0, 0, 0 FROM ledger_dca_nomination_contacts
+            UNION ALL SELECT submitter_email, 'Nomination entry', 0, 0, 0 FROM ledger_dca_nomination_entries
+            UNION ALL SELECT email, 'DCA round submission', 0, 0, 0 FROM dca_category_round_submissions
+            UNION ALL SELECT email, 'Newsletter', 0, CASE WHEN is_active IS TRUE AND unsubscribed_at IS NULL THEN 1 ELSE 0 END, CASE WHEN is_active IS NOT TRUE OR unsubscribed_at IS NOT NULL THEN 1 ELSE 0 END FROM ledger_newsletter_subscribers
+            UNION ALL SELECT value, 'Dance studios & organizations', 0, 0, 0 FROM jsonb_array_elements_text(CAST(:outreach AS jsonb))
+        ) SELECT lower(trim(email)) AS email, string_agg(DISTINCT source, ', ' ORDER BY source) AS sources,
+            max(verified) AS verified, max(subscribed) AS subscribed, max(suppressed) AS suppressed
+            FROM sources WHERE email IS NOT NULL AND trim(email) <> '' GROUP BY lower(trim(email)) ORDER BY lower(trim(email))"""
+        outreach = json.loads(os.environ.get("VAULT_OUTREACH_CONTACTS_JSON", "[]"))
+        with ns["SessionLocal"]() as db:
+            rows = [dict(row) for row in db.execute(text(sql), {"outreach": json.dumps(outreach)}).mappings()]
+        def is_outreach(row):
+            return "Dance studios & organizations" in row["sources"]
+        stats = dict(total=len(rows), verified=sum(r["verified"] for r in rows),
+                     subscribed=sum(bool(r["subscribed"] and not r["suppressed"]) for r in rows),
+                     suppressed=sum(r["suppressed"] for r in rows), outreach=sum(is_outreach(r) for r in rows))
+        filters = {"all": lambda r: True, "subscribed": lambda r: r["subscribed"] and not r["suppressed"],
+                   "unknown": lambda r: not r["subscribed"] and not r["suppressed"],
+                   "suppressed": lambda r: r["suppressed"], "outreach": is_outreach}
+        rows = [r for r in rows if filters[status](r) and (q in r["email"] or q in r["sources"].lower())]
+        total = len(rows)
+        pages = max(1, (total + 24) // 25)
+        page = min(page, pages)
+        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows[(page-1)*25:page*25], q=q, status=status, total=total, page=page, pages=pages))
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
     @app.get("/admin/review-queue", endpoint="admin_vault_review_queue")
     @admin_required
     def admin_review_queue():
