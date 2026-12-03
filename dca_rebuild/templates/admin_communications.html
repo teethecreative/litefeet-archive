@@ -17,14 +17,16 @@
 <fieldset><legend>Table columns</legend>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<label><input type="checkbox" data-comm-toggle="{{ field }}" checked> {{ label }}</label>{% endfor %}</fieldset>
 <fieldset><legend>Dashboard sections</legend><label><input type="checkbox" data-comm-toggle="summary" checked> Summary counts</label><label><input type="checkbox" data-comm-toggle="demographics" checked> Audience demographics</label></fieldset>
 <button type="button" id="comm-view-reset">Show all</button></div></details>
+<form id="comm-recipient-form" method="post" action="/admin/communications/campaigns/selection" class="lfv-admin-workspace-filters"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="recipients" id="comm-selected-json"><button type="button" id="comm-select-matching">Select all matching</button><button type="button" id="comm-clear-selection">Clear selection</button><strong id="comm-selected-count" aria-live="polite">0 selected</strong><button type="submit" id="comm-compose" disabled>Compose email</button></form>
+<script type="application/json" id="comm-matching-emails">{{ matching_emails|tojson }}</script>
 <p class="lfv-admin-workspace-count">{{ total }} matching contacts · Page {{ page }} of {{ pages }}</p>
-<div class="lfv-admin-table-wrap comm-scroll"><table class="lfv-admin-review-table comm-table"><thead><tr>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<th scope="col" data-comm-column="{{ field }}"{% if sort == field %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}><a href="{{ url_for('admin_vault_communications',q=q,status=status,location=location,team=team,sort=field,direction='desc' if sort == field and direction == 'asc' else 'asc') }}">{{ label }} {{ '↑' if sort == field and direction == 'asc' else '↓' if sort == field else '↕' }}</a></th>{% endfor %}</tr></thead><tbody>
-{% for row in rows %}<tr>{% for field in ['first_name','last_name','dance_name','email','location','team','sources'] %}<td data-comm-column="{{ field }}">{{ row[field] or '—' }}</td>{% endfor %}<td data-comm-column="verified">{{ 'Completed' if row.verified else 'Not confirmed' }}</td><td data-comm-column="subscribed">{{ 'Suppressed' if row.suppressed else 'Subscribed' if row.subscribed else 'No recorded opt-in' }}</td></tr>
-{% else %}<tr><td colspan="9" id="comm-empty">No matching contacts.</td></tr>{% endfor %}
+<div class="lfv-admin-table-wrap comm-scroll"><table class="lfv-admin-review-table comm-table"><thead><tr><th scope="col"><input type="checkbox" id="comm-select-page" aria-label="Select this page"></th>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<th scope="col" data-comm-column="{{ field }}"{% if sort == field %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}><a href="{{ url_for('admin_vault_communications',q=q,status=status,location=location,team=team,sort=field,direction='desc' if sort == field and direction == 'asc' else 'asc') }}">{{ label }} {{ '↑' if sort == field and direction == 'asc' else '↓' if sort == field else '↕' }}</a></th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}<tr><td><input type="checkbox" class="comm-recipient" value="{{ row.email }}" aria-label="Select {{ row.email }}" {% if row.suppressed %}disabled title="Suppressed contact"{% endif %}></td>{% for field in ['first_name','last_name','dance_name','email','location','team','sources'] %}<td data-comm-column="{{ field }}">{{ row[field] or '—' }}</td>{% endfor %}<td data-comm-column="verified">{{ 'Completed' if row.verified else 'Not confirmed' }}</td><td data-comm-column="subscribed">{{ 'Suppressed' if row.suppressed else 'Subscribed' if row.subscribed else 'No recorded opt-in' }}</td></tr>
+{% else %}<tr><td colspan="10" id="comm-empty">No matching contacts.</td></tr>{% endfor %}
 </tbody></table></div>
 <nav class="lfv-admin-workspace-pagination" aria-label="Contact pages">{% if page > 1 %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page+1) }}">Next</a>{% endif %}</nav></section>
 <section class="lfv-admin-workspace-section" id="comm-demographics"><h2>Audience demographics</h2><p>Recorded contact attributes only. Missing information is not inferred. Counts cover the full directory, including suppressed contacts.</p><div class="comm-stats">{% for field,label in [('location','Location'),('team','Team affiliation')] %}<div><h3>{{ label }}</h3>{% for value,count in demographic_counts[field] %}<p>{{ value }} · {{ count }}</p>{% endfor %}</div>{% endfor %}</div></section>
-<p><small>Historical contacts were checked against available delivery failure notices; delivery is not guaranteed. Use Email campaigns to compose and send to eligible subscribers. Only active, non-suppressed subscribers should receive newsletter campaigns. Verification reflects retained, completed code records, not all historical verification activity.</small></p>
+<p><small>Historical contacts were checked against available delivery failure notices; delivery is not guaranteed. Use Email campaigns to compose and send to eligible subscribers. Select contacts for a campaign; unsubscribed and bounced addresses are excluded. Verification reflects retained, completed code records, not all historical verification activity.</small></p>
 <style>
 .comm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:18px 0 26px}.comm-stats>div{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--gold);padding:16px;border-radius:5px}.comm-stats strong{display:block;font-size:28px;margin-top:6px}
 .comm-scroll{max-height:620px;overflow:auto}
@@ -60,7 +62,7 @@ body.ledger-admin .comm-directory .comm-table [hidden],#comm-summary[hidden],#co
     const visible=fields.filter(el=>el.checked);
     fields.forEach(el=>el.disabled=visible.length===1&&el.checked);
     const empty=document.getElementById('comm-empty');
-    if(empty)empty.colSpan=visible.length;
+    if(empty)empty.colSpan=visible.length+1;
     try{localStorage.setItem(key,JSON.stringify(hidden));}catch(_){}
   }
   toggles.forEach(el=>el.addEventListener('change',()=>{hidden[el.dataset.commToggle]=!el.checked;apply();}));
@@ -68,4 +70,29 @@ body.ledger-admin .comm-directory .comm-table [hidden],#comm-summary[hidden],#co
   apply();
 })();
 </script>
+<script>
+(function(){
+ const key='lfv-campaign-selected-v1';
+ const boxes=Array.from(document.querySelectorAll('.comm-recipient:not(:disabled)'));
+ const page=document.getElementById('comm-select-page');
+ const form=document.getElementById('comm-recipient-form');
+ const matching=JSON.parse(document.getElementById('comm-matching-emails').textContent);
+ let selected=new Set();
+ try{selected=new Set(JSON.parse(sessionStorage.getItem(key)||'[]'));}catch(_){}
+ function sync(){
+  boxes.forEach(b=>b.checked=selected.has(b.value));
+  page.checked=boxes.length>0&&boxes.every(b=>b.checked);
+  page.indeterminate=boxes.some(b=>b.checked)&&!page.checked;
+  document.getElementById('comm-selected-count').textContent=selected.size+' selected';
+  document.getElementById('comm-compose').disabled=!selected.size;
+  document.getElementById('comm-selected-json').value=JSON.stringify(Array.from(selected));
+  try{sessionStorage.setItem(key,JSON.stringify(Array.from(selected)));}catch(_){}
+ }
+ boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked)selected.add(b.value);else selected.delete(b.value);sync();}));
+ page.addEventListener('change',()=>{boxes.forEach(b=>{if(page.checked)selected.add(b.value);else selected.delete(b.value);});sync();});
+ document.getElementById('comm-select-matching').addEventListener('click',()=>{matching.forEach(e=>selected.add(e));sync();});
+ document.getElementById('comm-clear-selection').addEventListener('click',()=>{selected.clear();sync();});
+ form.addEventListener('submit',sync);sync();
+})();
+</script><style>.comm-directory .comm-recipient,.comm-directory #comm-select-page{min-height:0;width:auto;padding:0}</style>
 </main><script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script></body></html>
