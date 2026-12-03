@@ -190,10 +190,11 @@ def install_admin_workspace(app, ns):
                    "suppressed": lambda r: r["suppressed"], "outreach": is_outreach}
         rows = [r for r in rows if filters[status](r) and (not location or location == r["location"]) and (not team or team == r["team"]) and any(q in str(r[f]).lower() for f in ("email","sources","first_name","last_name","dance_name","location","team"))]
         rows.sort(key=lambda r: str(r[sort]).casefold(), reverse=direction=="desc")
+        matching_emails = [r["email"] for r in rows if not r["suppressed"]]
         total = len(rows)
         pages = max(1, (total + 24) // 25)
         page = min(page, pages)
-        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows[(page-1)*25:page*25], q=q, status=status, total=total, page=page, pages=pages, sort=sort, direction=direction, location=location, team=team, demographic_counts=demographic_counts))
+        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows[(page-1)*25:page*25], q=q, status=status, total=total, page=page, pages=pages, sort=sort, direction=direction, location=location, team=team, demographic_counts=demographic_counts, matching_emails=matching_emails, csrf_token=_admin_token()))
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
