@@ -9,6 +9,7 @@ from flask import abort, flash, redirect, render_template, request, url_for, ses
 from itsdangerous import URLSafeSerializer, BadSignature
 from sqlalchemy import Column, Integer, String, Text, DateTime, text
 from dca_rebuild.models import Base
+from dca_rebuild.contact_directory import load_contacts, HISTORICAL_SOURCE
 
 class VaultCampaign(Base):
     __tablename__ = "vault_email_campaigns"
@@ -31,20 +32,8 @@ def install_campaigns(app, ns, admin_required, token, require_token):
     VaultCampaignSelection.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     def clean_selection(db, values):
         if not isinstance(values,list) or len(values)>10000: abort(400)
-        blocked = {x.lower().strip() for x in json.loads(os.getenv("VAULT_BOUNCED_CONTACTS_JSON", "[]"))}
-        blocked.update(db.execute(text("SELECT lower(trim(email)) FROM ledger_newsletter_subscribers WHERE is_active IS NOT TRUE OR unsubscribed_at IS NOT NULL")).scalars())
-        known = set(json.loads(os.getenv("VAULT_HISTORICAL_CONTACTS_JSON","[]")))
-        sql = """SELECT email FROM archive_users UNION SELECT email_address FROM vault_email_verification_codes
-          UNION SELECT email_address FROM ledger_dca_nomination_contacts UNION SELECT submitter_email FROM ledger_dca_nomination_entries
-          UNION SELECT email FROM dca_category_round_submissions UNION SELECT email FROM ledger_newsletter_subscribers
-          UNION SELECT contact_email FROM vault_archive_contributions UNION SELECT contact_email FROM vault_development_feedback
-          UNION SELECT contact_email FROM vault_gathering_submissions UNION SELECT submitter_email FROM ledger_lfa_archive_submissions
-          UNION SELECT submitter_email FROM lfa_archive_submissions UNION SELECT email FROM ledger_beta_feedback
-          UNION SELECT email FROM vault_world_record_interests UNION SELECT email_address FROM ledger_dca_category_suggestion_submissions
-          UNION SELECT contact_email FROM vault_lock_in_card_requests UNION SELECT email FROM vault_host_accounts"""
-        known.update(db.execute(text(sql)).scalars())
-        known = {x.strip().lower() for x in known if isinstance(x,str)}
-        return sorted({x.strip().lower() for x in values if isinstance(x,str) and len(x)<=255 and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x.strip())} & known - blocked)
+        known = {row["email"] for row in load_contacts(db) if not row["suppressed"]}
+        return sorted({x.strip().lower() for x in values if isinstance(x,str) and len(x)<=255 and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x.strip())} & known)
     def selection(db, key):
         record=db.get(VaultCampaignSelection,key) if key else None
         return clean_selection(db,json.loads(record.emails_json)) if record else []
@@ -67,17 +56,15 @@ def install_campaigns(app, ns, admin_required, token, require_token):
         if audience=="selected":
             return selection(db,"campaign-"+str(campaign_id) if campaign_id else session.get("vault_campaign_selection"))
 
-        bounced = {x.lower().strip() for x in json.loads(os.getenv("VAULT_BOUNCED_CONTACTS_JSON", "[]"))}
-        historic = {x.lower().strip() for x in json.loads(os.getenv("VAULT_HISTORICAL_CONTACTS_JSON", "[]"))}
-        rows = db.execute(text("""SELECT lower(trim(email)) AS email FROM ledger_newsletter_subscribers
-          WHERE email IS NOT NULL GROUP BY lower(trim(email))
-          HAVING bool_and(is_active IS TRUE AND unsubscribed_at IS NULL) ORDER BY email""")).scalars()
-        return [x for x in rows if x not in bounced and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", x) and (audience!="historical" or x in historic)]
+        return [row["email"] for row in load_contacts(db)
+                if row["subscribed"] and not row["suppressed"]
+                and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",row["email"])
+                and (audience != "historical" or HISTORICAL_SOURCE in row["sources"])]
     def signer():
         return URLSafeSerializer(app.secret_key, salt="vault-newsletter-unsubscribe-v1")
     def configured():
         return bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip())
-    def send_messages(subject, body, recipients, key, test=False):
+    def send_messages(subject, body, recipients, key):
         api_key = os.getenv("RESEND_API_KEY", "").strip()
         sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
         address = os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS", "").strip()
@@ -116,6 +103,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                 if edit_id:
                     item=db.query(VaultCampaign).filter_by(id=edit_id).with_for_update().first()
                     if not item or item.status!="draft": abort(400)
+                    previous_audience = item.audience
                     item.subject,item.body,item.audience=subject,body,audience
                 else:
                     item=VaultCampaign(subject=subject,body=body,audience=audience,status="draft")
@@ -123,7 +111,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                 db.flush()
                 item_id=item.id
                 if audience=="selected":
-                    recipients=eligible(db,"selected",item_id if edit_id else None)
+                    recipients=eligible(db,"selected",item_id if edit_id and previous_audience=="selected" else None)
                     if not recipients: abort(400)
                     db.merge(VaultCampaignSelection(key="campaign-"+str(item_id),emails_json=json.dumps(recipients)))
             return redirect(url_for("admin_vault_campaigns",edit=item_id),code=303)
@@ -138,7 +126,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
             recipients=eligible(db,selected.audience if selected else "selected",selected.id if selected else None)
             audiences={a:len(eligible(db,a)) for a in ("all","historical")}
             audiences["selected"]=len(eligible(db,"selected",selected.id if selected and selected.audience=="selected" else None))
-        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,audiences=audiences,csrf_token=token(),configured=configured(),sender_ready=bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip()),postal_ready=bool(os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip()),page=page,pages=pages)
+        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,audiences=audiences,csrf_token=token(),configured=configured(),page=page,pages=pages)
     @app.post("/admin/communications/campaigns/<int:campaign_id>/action",endpoint="admin_vault_campaign_action")
     @admin_required
     def action(campaign_id):
@@ -165,7 +153,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
         try:
             for offset in range(0,len(recipients),100):
                 ids.extend(send_messages(("[TEST] " if mode=="test" else "")+subject,body,recipients[offset:offset+100],
-                    "vault-campaign-"+str(campaign_id)+("-test-"+secrets.token_hex(12) if mode=="test" else "-send-"+str(offset)), test=mode=="test"))
+                    "vault-campaign-"+str(campaign_id)+("-test-"+secrets.token_hex(12) if mode=="test" else "-send-"+str(offset))))
             status="accepted"
             flash(str(len(ids))+" message(s) accepted by email provider; delivery is not confirmed.","admin")
         except (requests.RequestException, ValueError):
