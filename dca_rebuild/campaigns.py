@@ -76,18 +76,18 @@ def install_campaigns(app, ns, admin_required, token, require_token):
     def signer():
         return URLSafeSerializer(app.secret_key, salt="vault-newsletter-unsubscribe-v1")
     def configured():
-        return bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip() and os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip())
+        return bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip())
     def send_messages(subject, body, recipients, key, test=False):
         api_key = os.getenv("RESEND_API_KEY", "").strip()
         sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
         address = os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS", "").strip()
-        if not api_key or not sender or (not test and not address):
-            raise ValueError("Email service or postal address not configured")
+        if not api_key or not sender:
+            raise ValueError("Email service not configured")
         payload = []
         for recipient in recipients:
             link = "https://thelitefeetvault.com" + url_for("vault_campaign_unsubscribe", token=signer().dumps(recipient))
             payload.append({"from":sender,"to":[recipient],"subject":subject,
-                "text":body+"\n\nThe LiteFeet Vault\n"+(address or "[Postal address required before launch]")+"\nUnsubscribe: "+link,
+                "text":body+"\n\nThe LiteFeet Vault\n"+(address+"\n" if address else "")+"Unsubscribe: "+link,
                 "headers":{"List-Unsubscribe":"<"+link+">"}})
         response = requests.post("https://api.resend.com/emails/batch", json=payload,
             headers={"Authorization":"Bearer "+api_key,"Idempotency-Key":key}, timeout=12)
