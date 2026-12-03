@@ -138,7 +138,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
             recipients=eligible(db,selected.audience if selected else "selected",selected.id if selected else None)
             audiences={a:len(eligible(db,a)) for a in ("all","historical")}
             audiences["selected"]=len(eligible(db,"selected",selected.id if selected and selected.audience=="selected" else None))
-        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,audiences=audiences,csrf_token=token(),configured=configured(),page=page,pages=pages)
+        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,audiences=audiences,csrf_token=token(),configured=configured(),sender_ready=bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip()),postal_ready=bool(os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip()),page=page,pages=pages)
     @app.post("/admin/communications/campaigns/<int:campaign_id>/action",endpoint="admin_vault_campaign_action")
     @admin_required
     def action(campaign_id):
