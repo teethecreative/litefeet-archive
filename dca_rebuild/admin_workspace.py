@@ -126,15 +126,17 @@ def install_admin_workspace(app, ns):
             UNION ALL SELECT submitter_email, 'Nomination entry', 0, 0, 0 FROM ledger_dca_nomination_entries
             UNION ALL SELECT email, 'DCA round submission', 0, 0, 0 FROM dca_category_round_submissions
             UNION ALL SELECT email, 'Newsletter', 0, CASE WHEN is_active IS TRUE AND unsubscribed_at IS NULL THEN 1 ELSE 0 END, CASE WHEN is_active IS NOT TRUE OR unsubscribed_at IS NOT NULL THEN 1 ELSE 0 END FROM ledger_newsletter_subscribers
-            UNION ALL SELECT value, 'Dance studios & organizations', 0, 0, 0 FROM jsonb_array_elements_text(CAST(:outreach AS jsonb))
+            UNION ALL SELECT value, 'Historical Vault & DCA Community', 0, 0, 0 FROM jsonb_array_elements_text(CAST(:historical AS jsonb))
+            UNION ALL SELECT value, 'Delivery failure', 0, 0, 1 FROM jsonb_array_elements_text(CAST(:bounced AS jsonb))
         ) SELECT lower(trim(email)) AS email, string_agg(DISTINCT source, ', ' ORDER BY source) AS sources,
             max(verified) AS verified, max(subscribed) AS subscribed, max(suppressed) AS suppressed
             FROM sources WHERE email IS NOT NULL AND trim(email) <> '' GROUP BY lower(trim(email)) ORDER BY lower(trim(email))"""
-        outreach = json.loads(os.environ.get("VAULT_OUTREACH_CONTACTS_JSON", "[]"))
+        historical = json.loads(os.environ.get("VAULT_HISTORICAL_CONTACTS_JSON", "[]"))
+        bounced = json.loads(os.environ.get("VAULT_BOUNCED_CONTACTS_JSON", "[]"))
         with ns["SessionLocal"]() as db:
-            rows = [dict(row) for row in db.execute(text(sql), {"outreach": json.dumps(outreach)}).mappings()]
+            rows = [dict(row) for row in db.execute(text(sql), {"historical": json.dumps(historical), "bounced": json.dumps(bounced)}).mappings()]
         def is_outreach(row):
-            return "Dance studios & organizations" in row["sources"]
+            return "Historical Vault & DCA Community" in row["sources"]
         stats = dict(total=len(rows), verified=sum(r["verified"] for r in rows),
                      subscribed=sum(bool(r["subscribed"] and not r["suppressed"]) for r in rows),
                      suppressed=sum(r["suppressed"] for r in rows), outreach=sum(is_outreach(r) for r in rows))
