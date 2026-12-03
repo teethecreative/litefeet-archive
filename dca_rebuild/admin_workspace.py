@@ -128,6 +128,18 @@ def install_admin_workspace(app, ns):
             UNION ALL SELECT email, 'Newsletter', 0, CASE WHEN is_active IS TRUE AND unsubscribed_at IS NULL THEN 1 ELSE 0 END, CASE WHEN is_active IS NOT TRUE OR unsubscribed_at IS NOT NULL THEN 1 ELSE 0 END FROM ledger_newsletter_subscribers
             UNION ALL SELECT value, 'Historical Vault & DCA Community', 0, 0, 0 FROM jsonb_array_elements_text(CAST(:historical AS jsonb))
             UNION ALL SELECT value, 'Delivery failure', 0, 0, 1 FROM jsonb_array_elements_text(CAST(:bounced AS jsonb))
+
+            UNION ALL SELECT contact_email, 'Archive contribution', 0, 0, 0 FROM vault_archive_contributions
+            UNION ALL SELECT contact_email, 'Website feedback', 0, 0, 0 FROM vault_development_feedback
+            UNION ALL SELECT contact_email, 'Event submission', 0, 0, 0 FROM vault_gathering_submissions
+            UNION ALL SELECT submitter_email, 'LFA archive', 0, 0, 0 FROM ledger_lfa_archive_submissions
+            UNION ALL SELECT submitter_email, 'LFA archive', 0, 0, 0 FROM lfa_archive_submissions
+            UNION ALL SELECT email, 'Beta feedback', 0, 0, 0 FROM ledger_beta_feedback
+            UNION ALL SELECT email, 'World record interest', 0, 0, 0 FROM vault_world_record_interests
+            UNION ALL SELECT email_address, 'DCA category suggestion', 0, 0, 0 FROM ledger_dca_category_suggestion_submissions
+            UNION ALL SELECT contact_email, 'Lock In request', 0, 0, 0 FROM vault_lock_in_card_requests
+            UNION ALL SELECT email, 'Host account', 0, 0, 0 FROM vault_host_accounts
+            UNION ALL SELECT v.email_address, 'Profile claim', 0, 0, 0 FROM vault_profile_claims c JOIN vault_email_verification_codes v ON v.email_hash=c.claimant_hash AND v.used_at IS NOT NULL
         ) SELECT lower(trim(email)) AS email, string_agg(DISTINCT source, ', ' ORDER BY source) AS sources,
             max(verified) AS verified, max(subscribed) AS subscribed, max(suppressed) AS suppressed
             FROM sources WHERE email IS NOT NULL AND trim(email) <> '' GROUP BY lower(trim(email)) ORDER BY lower(trim(email))"""
@@ -135,6 +147,37 @@ def install_admin_workspace(app, ns):
         bounced = json.loads(os.environ.get("VAULT_BOUNCED_CONTACTS_JSON", "[]"))
         with ns["SessionLocal"]() as db:
             rows = [dict(row) for row in db.execute(text(sql), {"historical": json.dumps(historical), "bounced": json.dumps(bounced)}).mappings()]
+        # Only link identity fields through recorded email/account relationships.
+        identity_sql = """WITH identities AS (
+          SELECT lower(trim(v.email_address)) AS email, i.first_name, i.last_name, NULL::text AS dance_name, NULL::text AS location, NULL::text AS team
+          FROM vault_profile_claim_identities i JOIN vault_profile_claims c ON c.id=i.claim_id
+          JOIN vault_email_verification_codes v ON v.email_hash=c.claimant_hash AND v.used_at IS NOT NULL
+          UNION ALL SELECT lower(trim(u.email)), NULL, NULL, p.dance_name, p.borough_scene, p.team_affiliation
+          FROM archive_users u JOIN dancer_profiles p ON p.claimed_by_user_id=u.id OR p.user_id=u.id
+          UNION ALL SELECT lower(trim(email)), NULL, NULL, dance_name, borough, team FROM vault_world_record_interests
+        ) SELECT email, string_agg(DISTINCT NULLIF(trim(first_name),''), ' / ') AS first_name,
+          string_agg(DISTINCT NULLIF(trim(last_name),''), ' / ') AS last_name,
+          string_agg(DISTINCT NULLIF(trim(dance_name),''), ' / ') AS dance_name,
+          string_agg(DISTINCT NULLIF(trim(location),''), ' / ') AS location,
+          string_agg(DISTINCT NULLIF(trim(team),''), ' / ') AS team FROM identities GROUP BY email"""
+        with ns["SessionLocal"]() as db:
+            identities = {i["email"]: dict(i) for i in db.execute(text(identity_sql)).mappings()}
+        for row in rows:
+            for field in ("first_name", "last_name", "dance_name", "location", "team"):
+                row[field] = identities.get(row["email"], {}).get(field) or ""
+        demographic_counts = {}
+        for field in ("location", "team"):
+            counts = {}
+            for row in rows:
+                value = row[field] or "Not recorded"
+                counts[value] = counts.get(value, 0) + 1
+            demographic_counts[field] = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:15]
+        sort = request.args.get("sort", "email")
+        direction = request.args.get("direction", "asc")
+        if sort not in ("email", "first_name", "last_name", "dance_name", "location", "team", "sources", "verified", "subscribed") or direction not in ("asc", "desc"):
+            abort(400)
+        location = request.args.get("location", "")[:200]
+        team = request.args.get("team", "")[:200]
         def is_outreach(row):
             return "Historical Vault & DCA Community" in row["sources"]
         stats = dict(total=len(rows), verified=sum(r["verified"] for r in rows),
@@ -143,11 +186,12 @@ def install_admin_workspace(app, ns):
         filters = {"all": lambda r: True, "subscribed": lambda r: r["subscribed"] and not r["suppressed"],
                    "unknown": lambda r: not r["subscribed"] and not r["suppressed"],
                    "suppressed": lambda r: r["suppressed"], "outreach": is_outreach}
-        rows = [r for r in rows if filters[status](r) and (q in r["email"] or q in r["sources"].lower())]
+        rows = [r for r in rows if filters[status](r) and (not location or location == r["location"]) and (not team or team == r["team"]) and any(q in str(r[f]).lower() for f in ("email","sources","first_name","last_name","dance_name","location","team"))]
+        rows.sort(key=lambda r: str(r[sort]).casefold(), reverse=direction=="desc")
         total = len(rows)
         pages = max(1, (total + 24) // 25)
         page = min(page, pages)
-        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows[(page-1)*25:page*25], q=q, status=status, total=total, page=page, pages=pages))
+        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows[(page-1)*25:page*25], q=q, status=status, total=total, page=page, pages=pages, sort=sort, direction=direction, location=location, team=team, demographic_counts=demographic_counts))
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
