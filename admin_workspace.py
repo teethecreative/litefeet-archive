@@ -105,6 +105,42 @@ def register_admin_workspace(app, engine, is_admin):
             rows = conn.execute(text("SELECT * FROM "+table+where+" ORDER BY id DESC LIMIT 25 OFFSET :offset"),params).mappings().all()
         return render_template("admin_record_manager.html",kind=kind,label=label,rows=rows,fields=fields,statuses=STATUSES,q=q,page=page,total=total)
 
+
+    @app.route("/admin/communications")
+    def vault_communications():
+        guard()
+        q = request.args.get("q", "").strip()[:200]
+        status = request.args.get("status", "all")
+        filters = {"all": "1=1", "subscribed": "subscribed=1 AND suppressed=0", "unknown": "subscribed=0 AND suppressed=0", "suppressed": "suppressed=1"}
+        if status not in filters:
+            abort(400)
+        page = max(1, request.args.get("page", 1, type=int))
+        cte = """WITH sources AS (
+            SELECT email, 'Registered account' AS source, 0 AS verified, 0 AS subscribed, 0 AS suppressed FROM archive_users
+            UNION ALL SELECT email_address, 'Verification', CASE WHEN used_at IS NOT NULL THEN 1 ELSE 0 END, 0, 0 FROM vault_email_verification_codes
+            UNION ALL SELECT email_address, 'Nomination contact', 0, 0, 0 FROM ledger_dca_nomination_contacts
+            UNION ALL SELECT submitter_email, 'Nomination entry', 0, 0, 0 FROM ledger_dca_nomination_entries
+            UNION ALL SELECT email, 'DCA round submission', 0, 0, 0 FROM dca_category_round_submissions
+            UNION ALL SELECT email, 'Newsletter', 0, CASE WHEN is_active IS TRUE AND unsubscribed_at IS NULL THEN 1 ELSE 0 END, CASE WHEN is_active IS NOT TRUE OR unsubscribed_at IS NOT NULL THEN 1 ELSE 0 END FROM ledger_newsletter_subscribers
+        ), contacts AS (
+            SELECT lower(trim(email)) AS email, string_agg(DISTINCT source, ', ' ORDER BY source) AS sources,
+            max(verified) AS verified, max(subscribed) AS subscribed, max(suppressed) AS suppressed
+            FROM sources WHERE email IS NOT NULL AND trim(email) <> '' GROUP BY lower(trim(email))
+        ) """
+        where = " WHERE (" + filters[status] + ") AND (lower(email) LIKE :q OR lower(sources) LIKE :q)"
+        params = {"q": "%" + q.lower() + "%"}
+        with engine.connect() as conn:
+            stats = conn.execute(text(cte + "SELECT count(*) AS total, sum(verified) AS verified, sum(CASE WHEN subscribed=1 AND suppressed=0 THEN 1 ELSE 0 END) AS subscribed, sum(suppressed) AS suppressed FROM contacts")).mappings().one()
+            total = conn.execute(text(cte + "SELECT count(*) FROM contacts" + where), params).scalar()
+            pages = max(1, (total + 24) // 25)
+            page = min(page, pages)
+            params["offset"] = (page - 1) * 25
+            rows = conn.execute(text(cte + "SELECT * FROM contacts" + where + " ORDER BY email LIMIT 25 OFFSET :offset"), params).mappings().all()
+        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows, q=q, status=status, total=total, page=page, pages=pages))
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
     @app.after_request
     def return_to_review(response):
         # Only honor a fixed internal destination on successful existing POST redirects.
