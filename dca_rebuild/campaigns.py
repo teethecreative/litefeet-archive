@@ -1,0 +1,140 @@
+"""Private newsletter campaign composer and delivery history."""
+import os
+import re
+import json
+import secrets
+from datetime import datetime
+import requests
+from flask import abort, flash, redirect, render_template, request, url_for, session
+from itsdangerous import URLSafeSerializer, BadSignature
+from sqlalchemy import Column, Integer, String, Text, DateTime, text
+from dca_rebuild.models import Base
+
+class VaultCampaign(Base):
+    __tablename__ = "vault_email_campaigns"
+    id = Column(Integer, primary_key=True)
+    subject = Column(String(200), nullable=False)
+    body = Column(Text, nullable=False)
+    status = Column(String(30), nullable=False, default="draft")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    sent_count = Column(Integer, nullable=False, default=0)
+    audience = Column(String(30), nullable=False, default="all")
+    provider_result = Column(Text, nullable=True)
+
+def install_campaigns(app, ns, admin_required, token, require_token):
+    VaultCampaign.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
+    def eligible(db, audience="all"):
+        bounced = {x.lower().strip() for x in json.loads(os.getenv("VAULT_BOUNCED_CONTACTS_JSON", "[]"))}
+        historic = {x.lower().strip() for x in json.loads(os.getenv("VAULT_HISTORICAL_CONTACTS_JSON", "[]"))}
+        rows = db.execute(text("""SELECT lower(trim(email)) AS email FROM ledger_newsletter_subscribers
+          WHERE email IS NOT NULL GROUP BY lower(trim(email))
+          HAVING bool_and(is_active IS TRUE AND unsubscribed_at IS NULL) ORDER BY email""")).scalars()
+        return [x for x in rows if x not in bounced and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", x) and (audience!="historical" or x in historic)]
+    def signer():
+        return URLSafeSerializer(app.secret_key, salt="vault-newsletter-unsubscribe-v1")
+    def configured():
+        return bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip() and os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip())
+    def send_messages(subject, body, recipients, key, test=False):
+        api_key = os.getenv("RESEND_API_KEY", "").strip()
+        sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
+        address = os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS", "").strip()
+        if not api_key or not sender or (not test and not address):
+            raise ValueError("Email service or postal address not configured")
+        payload = []
+        for recipient in recipients:
+            link = "https://thelitefeetvault.com" + url_for("vault_campaign_unsubscribe", token=signer().dumps(recipient))
+            payload.append({"from":sender,"to":[recipient],"subject":subject,
+                "text":body+"\n\nThe LiteFeet Vault\n"+(address or "[Postal address required before launch]")+"\nUnsubscribe: "+link,
+                "headers":{"List-Unsubscribe":"<"+link+">"}})
+        response = requests.post("https://api.resend.com/emails/batch", json=payload,
+            headers={"Authorization":"Bearer "+api_key,"Idempotency-Key":key}, timeout=12)
+        response.raise_for_status()
+        data = response.json().get("data", [])
+        if len(data) != len(payload):
+            raise ValueError("Unexpected provider response")
+        return [str(item.get("id","")) for item in data]
+    def private_page(template, **kwargs):
+        response = app.make_response(render_template(template, **kwargs))
+        response.headers["Cache-Control"]="private, no-store"
+        response.headers["Referrer-Policy"]="no-referrer"
+        return response
+    @app.route("/admin/communications/campaigns", methods=["GET","POST"], endpoint="admin_vault_campaigns")
+    @admin_required
+    def campaigns():
+        if request.method == "POST":
+            require_token()
+            subject = request.form.get("subject","").strip()
+            body = request.form.get("body","").strip()
+            audience=request.form.get("audience","all")
+            if not subject or len(subject)>200 or "\n" in subject or "\r" in subject or not body or len(body)>12000 or audience not in ("all","historical"):
+                abort(400)
+            edit_id=request.form.get("campaign_id",type=int)
+            with ns["SessionLocal"].begin() as db:
+                if edit_id:
+                    item=db.query(VaultCampaign).filter_by(id=edit_id).with_for_update().first()
+                    if not item or item.status!="draft": abort(400)
+                    item.subject,item.body,item.audience=subject,body,audience
+                else:
+                    item=VaultCampaign(subject=subject,body=body,audience=audience,status="draft")
+                    db.add(item)
+                db.flush()
+                item_id=item.id
+            return redirect(url_for("admin_vault_campaigns",edit=item_id),code=303)
+        edit_id=request.args.get("edit",type=int)
+        page=max(1,request.args.get("page",1,type=int))
+        with ns["SessionLocal"]() as db:
+            total=db.query(VaultCampaign).count()
+            pages=max(1,(total+24)//25)
+            page=min(page,pages)
+            records=db.query(VaultCampaign).order_by(VaultCampaign.id.desc()).offset((page-1)*25).limit(25).all()
+            selected=db.get(VaultCampaign,edit_id) if edit_id else None
+            recipients=eligible(db,selected.audience if selected else "all")
+            audiences={a:len(eligible(db,a)) for a in ("all","historical")}
+        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,audiences=audiences,csrf_token=token(),configured=configured(),page=page,pages=pages)
+    @app.post("/admin/communications/campaigns/<int:campaign_id>/action",endpoint="admin_vault_campaign_action")
+    @admin_required
+    def action(campaign_id):
+        require_token()
+        mode=request.form.get("action")
+        if mode not in ("test","send"): abort(400)
+        with ns["SessionLocal"].begin() as db:
+            campaign=db.query(VaultCampaign).filter_by(id=campaign_id).with_for_update().first()
+            if not campaign: abort(404)
+            subject,body=campaign.subject,campaign.body
+            if mode=="send":
+                if campaign.status!="draft" or request.form.get("confirm")!="SEND": abort(400)
+                recipients=eligible(db,campaign.audience)
+                if not configured() or not recipients or len(recipients)>100 or request.form.get("expected_count",type=int)!=len(recipients):
+                    flash("Sending blocked: configuration, recipient count or eligibility changed. Review again.","admin")
+                    return redirect(url_for("admin_vault_campaigns",edit=campaign_id),code=303)
+                campaign.status="sending"
+            else:
+                recipient=request.form.get("test_email","").strip().lower()
+                if len(recipient)>255 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",recipient): abort(400)
+                recipients=[recipient]
+        try:
+            ids=send_messages(("[TEST] " if mode=="test" else "")+subject,body,recipients,
+                "vault-campaign-"+str(campaign_id)+("-test-"+secrets.token_hex(12) if mode=="test" else "-send"), test=mode=="test")
+            status="accepted"
+            flash(str(len(ids))+" message(s) accepted by email provider; delivery is not confirmed.","admin")
+        except (requests.RequestException, ValueError):
+            ids=[]
+            status="needs_review"
+            flash("Email request failed or outcome is uncertain. Check provider logs before retrying.","admin")
+        if mode=="send":
+            with ns["SessionLocal"].begin() as db:
+                row=db.get(VaultCampaign,campaign_id)
+                row.status=status
+                row.sent_count=len(ids)
+                row.provider_result=json.dumps(ids)
+        return redirect(url_for("admin_vault_campaigns",edit=campaign_id),code=303)
+    @app.route("/newsletter/unsubscribe/<token>", methods=["GET","POST"], endpoint="vault_campaign_unsubscribe")
+    def unsubscribe(token):
+        try: email=signer().loads(token)
+        except BadSignature: abort(404)
+        if not isinstance(email,str): abort(404)
+        if request.method=="POST":
+            with ns["SessionLocal"].begin() as db:
+                db.execute(text("UPDATE ledger_newsletter_subscribers SET is_active=false, unsubscribed_at=CURRENT_TIMESTAMP WHERE lower(trim(email))=:email"),{"email":email})
+            return "You have been unsubscribed from The LiteFeet Vault newsletter."
+        return private_page("newsletter_unsubscribe.html",token=token)
