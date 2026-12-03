@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Communications | The LiteFeet Vault</title><link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/admin-workspace.css') }}"></head><body class="ledger-admin">{% include "_admin_navigation.html" %}<main class="lfv-admin-workspace">
 <h1>Communications</h1>
 <p>Contact directory · Live records, deduplicated by email. Verification and prior outreach are not newsletter consent.</p>
-<div class="comm-stats">
+<div class="comm-stats" id="comm-summary">
 {% for label, value in [('Unique contacts', stats.total), ('Recorded verifications', stats.verified), ('Active subscribers', stats.subscribed), ('Suppressed', stats.suppressed), ('Historical contacts', stats.outreach)] %}
 <div><small>{{ label }}</small><strong>{{ value or 0 }}</strong></div>
 {% endfor %}
@@ -13,15 +13,50 @@
 <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="direction" value="{{ direction }}">
 <button type="submit">Filter</button><a href="{{ url_for('admin_vault_communications') }}">Reset</a>
 </form>
+<details class="comm-view"><summary>Display options</summary><div class="comm-view-options">
+<fieldset><legend>Table columns</legend>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<label><input type="checkbox" data-comm-toggle="{{ field }}" checked> {{ label }}</label>{% endfor %}</fieldset>
+<fieldset><legend>Dashboard sections</legend><label><input type="checkbox" data-comm-toggle="summary" checked> Summary counts</label><label><input type="checkbox" data-comm-toggle="demographics" checked> Audience demographics</label></fieldset>
+<button type="button" id="comm-view-reset">Show all</button></div></details>
 <p>{{ total }} matching contacts · Page {{ page }} of {{ pages }}</p>
-<div class="comm-scroll"><table class="comm-table"><thead><tr>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<th{% if sort == field %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}><a href="{{ url_for('admin_vault_communications',q=q,status=status,location=location,team=team,sort=field,direction='desc' if sort == field and direction == 'asc' else 'asc') }}">{{ label }} {{ '↑' if sort == field and direction == 'asc' else '↓' if sort == field else '↕' }}</a></th>{% endfor %}</tr></thead><tbody>
-{% for row in rows %}<tr>{% for field in ['first_name','last_name','dance_name','email','location','team','sources'] %}<td>{{ row[field] or '—' }}</td>{% endfor %}<td>{{ 'Completed' if row.verified else 'Not confirmed' }}</td><td>{{ 'Suppressed' if row.suppressed else 'Subscribed' if row.subscribed else 'No recorded opt-in' }}</td></tr>
-{% else %}<tr><td colspan="9">No matching contacts.</td></tr>{% endfor %}
+<div class="comm-scroll"><table class="comm-table"><thead><tr>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<th data-comm-column="{{ field }}"{% if sort == field %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}><a href="{{ url_for('admin_vault_communications',q=q,status=status,location=location,team=team,sort=field,direction='desc' if sort == field and direction == 'asc' else 'asc') }}">{{ label }} {{ '↑' if sort == field and direction == 'asc' else '↓' if sort == field else '↕' }}</a></th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}<tr>{% for field in ['first_name','last_name','dance_name','email','location','team','sources'] %}<td data-comm-column="{{ field }}">{{ row[field] or '—' }}</td>{% endfor %}<td data-comm-column="verified">{{ 'Completed' if row.verified else 'Not confirmed' }}</td><td data-comm-column="subscribed">{{ 'Suppressed' if row.suppressed else 'Subscribed' if row.subscribed else 'No recorded opt-in' }}</td></tr>
+{% else %}<tr><td colspan="9" id="comm-empty">No matching contacts.</td></tr>{% endfor %}
 </tbody></table></div>
 <nav class="comm-pagination" aria-label="Contact pages">{% if page > 1 %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page-1) }}">Previous</a>{% endif %}{% if page < pages %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page+1) }}">Next</a>{% endif %}</nav>
-<section class="lfv-admin-workspace-section"><h2>Audience demographics</h2><p>Recorded contact attributes only. Missing information is not inferred. Counts cover the full directory, including suppressed contacts.</p><div class="comm-stats">{% for field,label in [('location','Location'),('team','Team affiliation')] %}<div><h3>{{ label }}</h3>{% for value,count in demographic_counts[field] %}<p>{{ value }} · {{ count }}</p>{% endfor %}</div>{% endfor %}</div></section>
+<section class="lfv-admin-workspace-section" id="comm-demographics"><h2>Audience demographics</h2><p>Recorded contact attributes only. Missing information is not inferred. Counts cover the full directory, including suppressed contacts.</p><div class="comm-stats">{% for field,label in [('location','Location'),('team','Team affiliation')] %}<div><h3>{{ label }}</h3>{% for value,count in demographic_counts[field] %}<p>{{ value }} · {{ count }}</p>{% endfor %}</div>{% endfor %}</div></section>
 <p><small>Historical contacts were checked against available delivery failure notices; delivery is not guaranteed. Campaign sending is not enabled on this screen. Only active, non-suppressed subscribers should receive newsletter campaigns. Verification reflects retained, completed code records, not all historical verification activity.</small></p>
 <style>
 .comm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:18px 0}.comm-stats>div{border:1px solid #8590a455;padding:14px;border-radius:8px}.comm-stats strong{display:block;font-size:28px;margin-top:4px}.comm-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:16px 0}.comm-filter label{display:grid;gap:4px}.comm-scroll{overflow-x:auto;max-height:620px}.comm-table{border-collapse:collapse;width:100%;min-width:1100px}.comm-table th a{color:inherit;text-decoration:none;white-space:nowrap}.comm-table th,.comm-table td{text-align:left;padding:10px;border-bottom:1px solid #8590a455;overflow-wrap:anywhere;vertical-align:top}.comm-pagination{display:flex;gap:20px;margin:16px 0}
+[hidden]{display:none!important}.comm-view{margin:12px 0}.comm-view summary{cursor:pointer;font-weight:700;width:max-content}.comm-view-options{border:1px solid var(--border,#8590a455);padding:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:16px;align-items:start}.comm-view-options fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 16px;max-width:100%}.comm-view-options legend{font-weight:700;margin-bottom:8px}.comm-view-options label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.comm-view-options input{width:auto;min-height:0}.comm-table{min-width:0}
 </style>
+<script>
+(function(){
+  const key='lfv-admin-communications-display-v1';
+  const toggles=Array.from(document.querySelectorAll('[data-comm-toggle]'));
+  const fields=toggles.filter(el=>!['summary','demographics'].includes(el.dataset.commToggle));
+  let hidden={};
+  try{hidden=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){}
+  if(fields.every(el=>hidden[el.dataset.commToggle]===true)) hidden.email=false;
+  function apply(){
+    toggles.forEach(el=>{
+      const field=el.dataset.commToggle;
+      const hide=hidden[field]===true;
+      el.checked=!hide;
+      if(field==='summary'||field==='demographics'){
+        document.getElementById('comm-'+field).hidden=hide;
+      }else{
+        document.querySelectorAll('[data-comm-column="'+field+'"]').forEach(cell=>cell.hidden=hide);
+      }
+    });
+    const visible=fields.filter(el=>el.checked);
+    fields.forEach(el=>el.disabled=visible.length===1&&el.checked);
+    const empty=document.getElementById('comm-empty');
+    if(empty)empty.colSpan=visible.length;
+    try{localStorage.setItem(key,JSON.stringify(hidden));}catch(_){}
+  }
+  toggles.forEach(el=>el.addEventListener('change',()=>{hidden[el.dataset.commToggle]=!el.checked;apply();}));
+  document.getElementById('comm-view-reset').addEventListener('click',()=>{hidden={};apply();});
+  apply();
+})();
+</script>
 </main><script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script></body></html>
