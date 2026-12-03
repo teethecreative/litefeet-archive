@@ -106,6 +106,8 @@ def _clamp_page():
 def install_admin_workspace(app, ns):
     # Read the active session factory at request time for isolated test databases.
     admin_required = ns["admin_login_required"]
+    from dca_rebuild.campaigns import install_campaigns
+    install_campaigns(app, ns, admin_required, _admin_token, _require_admin_token)
     VaultFeedbackReply.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
 
 
