@@ -27,6 +27,9 @@ FIELDS = {
 STATUSES = ("Pending Review","Needs Review","Needs Verification","Community Supported","Verified","Disputed","Rejected")
 
 def register_admin_workspace(app, engine, is_admin):
+    from writeups import register_writeups
+    register_writeups(app, engine, is_admin)
+
     def guard():
         if not session.get("admin_logged_in") or not is_admin():
             abort(403)

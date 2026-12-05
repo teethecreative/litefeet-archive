@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }} | The LiteFeet Vault{% endblock %}
+{% block meta_description %}{{ article.subtitle }}{% endblock %}
+{% block content %}
+<article style="max-width:820px;margin:auto;overflow-wrap:anywhere">
+{% if preview %}<p><strong>Private preview</strong> · <a href="{{ url_for('vault_writeup_edit',article_id=article.id) }}">Back to editor</a></p>{% else %}<p><a href="{{ url_for('vault_timeline') }}">Timeline</a></p>{% endif %}
+<p>{{ article.category }} · <time datetime="{{ article.event_date }}">{{ article.event_date }}</time></p>
+<h1>{{ article.title }}</h1>
+{% if article.subtitle %}<p style="font-size:1.2rem">{{ article.subtitle }}</p>{% endif %}
+<p>By {{ article.author }}{% if article.published_at %} · Published {{ article.published_at|string|truncate(10,true,'') }}{% endif %}</p>
+{% if article.cover_id %}<figure style="margin:20px 0"><img src="{{ url_for('vault_writeup_image',image_id=article.cover_id) }}" alt="{{ article.cover_caption or article.title }}" style="max-width:100%;height:auto"><figcaption>{{ article.cover_caption }}</figcaption></figure>{% endif %}
+<div class="writeup-body" style="font-size:1.08rem;line-height:1.7">{{ body }}</div>
+{% if related_links %}<h2>Related profiles and organizations</h2><ul>{% for label,target in related_links %}<li><a href="{{ target }}">{{ label }}</a></li>{% endfor %}</ul>{% endif %}
+{% if article.sources %}<h2>Sources and references</h2><p style="white-space:pre-wrap">{{ article.sources }}</p>{% endif %}
+</article><style>.writeup-body img,.writeup-body video{max-width:100%;height:auto}.writeup-body blockquote{border-left:3px solid currentColor;padding-left:1rem;margin-left:0}</style>
+{% endblock %}

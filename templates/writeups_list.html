@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Write-Ups' if admin else 'Timeline' }} | The LiteFeet Vault{% endblock %}
+{% block content %}
+<h1>{{ 'Write-Ups' if admin else 'Timeline' }}</h1>
+{% if admin %}
+<p><a class="button" href="{{ url_for('vault_writeup_edit') }}">Create Write-Up</a> · <a href="{{ url_for('vault_timeline') }}">View Timeline</a></p>
+<form method="get"><input name="q" value="{{ q }}" placeholder="Search articles" aria-label="Search articles"><button>Search</button></form>
+<div style="overflow:auto"><table><thead><tr><th>Title</th><th>Timeline date</th><th>Category</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for a in rows %}<tr><td>{{ a.title }}</td><td>{{ a.event_date }}</td><td>{{ a.category }}</td><td>{{ a.status|title }}</td><td><a href="{{ url_for('vault_writeup_edit',article_id=a.id) }}">Edit</a> · <a href="{{ url_for('vault_writeup_preview',article_id=a.id) }}">Preview</a></td></tr>{% else %}<tr><td colspan="5">No write-ups yet.</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}
+<p>Documenting the developments, stories and milestones of LiteFeet culture.</p>
+{% for a in rows %}<article class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:start">
+{% if a.cover_id %}<a href="{{ url_for('vault_writeup',article_id=a.id) }}"><img src="{{ url_for('vault_writeup_image',image_id=a.cover_id) }}" alt="" loading="lazy" style="width:150px;max-width:100%;height:120px;object-fit:cover"></a>{% endif %}
+<div style="flex:1;min-width:180px"><small>{{ a.event_date }} · {{ a.category }}</small><h2><a href="{{ url_for('vault_writeup',article_id=a.id) }}">{{ a.title }}</a></h2><p>{{ a.subtitle }}</p><small>By {{ a.author }}</small><p><a href="{{ url_for('vault_writeup',article_id=a.id) }}">Read full article</a></p></div></article>
+{% else %}<p>No published write-ups yet.</p>{% endfor %}
+{% endif %}
+<nav>{% if page>1 %}<a href="?page={{ page-1 }}{% if admin %}&amp;q={{ q|urlencode }}{% endif %}">Previous</a>{% endif %} {% if more %}<a href="?page={{ page+1 }}{% if admin %}&amp;q={{ q|urlencode }}{% endif %}">Next</a>{% endif %}</nav>
+{% endblock %}

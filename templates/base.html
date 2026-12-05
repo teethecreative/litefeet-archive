@@ -262,6 +262,7 @@
             <a href="{{ phase13_url_for('litefeet_music', '/litefeet-music') if phase13_url_for is defined else url_for('litefeet_music') }}">LiteFeet Music</a>
             <a href="{{ phase13_url_for('battles', '/battles') if phase13_url_for is defined else url_for('battles') }}">Battles</a>
             <a href="{{ phase13_url_for('awards', '/awards') if phase13_url_for is defined else url_for('awards') }}">Awards</a>
+            <a href="/timeline">Timeline</a>
             <a href="{{ phase13_url_for('about', '/about') if phase13_url_for is defined else url_for('about') }}">About</a>
             <a href="{{ phase13_account_nav_url() if phase13_account_nav_url is defined else url_for('account_login') }}">{{ phase13_account_nav_label() if phase13_account_nav_label is defined else 'Account' }}</a>
         </nav>
@@ -301,7 +302,7 @@ body:has(.vault-admin-shell) .site-shell {max-width:none!important;width:100%;pa
 {% set groups = [
 ('Workspace', [('Overview','/admin'),('Review Queue','/admin/review'),('Communications','/admin/communications'),('Recent Activity','/admin#recent-activity'),('Add Record','/admin/submissions/new')]),
 ('People & Accounts', [('Profiles','/admin/dancer-profiles'),('Users','/admin/users'),('Claims','/admin/review?type=claims'),('Profile Edits','/admin/profile-corrections'),('Profile Links','/admin/profile-links'),('Visibility Requests','/admin/profile-visibility-requests'),('Role Requests','/admin/role-requests'),('Duplicates','/admin/duplicate-reports')]),
-('Content', [('Submissions','/admin/submissions'),('Battle Records','/admin/phase2?section=battles'),('Events','/admin/calendar-review'),('Music & Media','/admin/media'),('Music Feedback','/admin/music-feedback'),('Awards','/admin/records/awards'),('Teams','/admin/records/teams'),('Awards Import','/admin/imports/dancers-choice-2023')]),
+('Content', [('Write-Ups','/admin/write-ups'),('Submissions','/admin/submissions'),('Battle Records','/admin/phase2?section=battles'),('Events','/admin/calendar-review'),('Music & Media','/admin/media'),('Music Feedback','/admin/music-feedback'),('Awards','/admin/records/awards'),('Teams','/admin/records/teams'),('Awards Import','/admin/imports/dancers-choice-2023')]),
 ('Community', [('Perspectives','/admin/phase2?section=perspectives'),('Ask Conversations','/admin/phase2?section=ask'),('Ask Feedback','/admin/ask-feedback'),('Dancer Feedback','/admin/dancer-feedback'),('Homepage Questions','/admin/home-prompts')]),
 ('System', [('Performance','/admin/performance'),('Error Logs','/admin/error-logs'),('Deploy Status','/admin/deploy-status'),('Maintenance','/admin/maintenance'),('View Public Site','/'),('Sign Out','/admin/logout')])
 ] %}
