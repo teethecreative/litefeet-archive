@@ -21,6 +21,15 @@ class VaultCampaign(Base):
     audience = Column(String(30), nullable=False, default="all")
     provider_result = Column(Text, nullable=True)
 
+class VaultCampaignDelivery(Base):
+    __tablename__ = "vault_campaign_deliveries"
+    campaign_id = Column(Integer, primary_key=True)
+    email = Column(String(255), primary_key=True)
+    status = Column(String(30), nullable=False, default="pending")
+    provider_id = Column(String(100), nullable=True)
+    accepted_at = Column(DateTime, nullable=True)
+    delivered_at = Column(DateTime, nullable=True)
+
 class VaultCampaignSelection(Base):
     __tablename__ = "vault_campaign_selections"
     key = Column(String(80), primary_key=True)
@@ -29,6 +38,7 @@ class VaultCampaignSelection(Base):
 def install_campaigns(app, ns, admin_required, token, require_token):
     VaultCampaign.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     VaultCampaignSelection.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
+    VaultCampaignDelivery.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     def clean_selection(db, values):
         if not isinstance(values,list) or len(values)>10000: abort(400)
         blocked = {x.lower().strip() for x in json.loads(os.getenv("VAULT_BOUNCED_CONTACTS_JSON", "[]"))}
@@ -157,20 +167,42 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                     return redirect(url_for("admin_vault_campaigns",edit=campaign_id),code=303)
                 if campaign.audience=="selected" and request.form.get("permission")!="yes": abort(400)
                 campaign.status="sending"
+                for recipient in recipients:
+                    db.add(VaultCampaignDelivery(campaign_id=campaign_id,email=recipient,status="pending"))
             else:
                 recipient=request.form.get("test_email","").strip().lower()
                 if len(recipient)>255 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",recipient): abort(400)
                 recipients=[recipient]
         ids=[]
+        status="accepted"
         try:
             for offset in range(0,len(recipients),100):
-                ids.extend(send_messages(("[TEST] " if mode=="test" else "")+subject,body,recipients[offset:offset+100],
-                    "vault-campaign-"+str(campaign_id)+("-test-"+secrets.token_hex(12) if mode=="test" else "-send-"+str(offset)), test=mode=="test"))
-            status="accepted"
+                batch=recipients[offset:offset+100]
+                if mode=="send":
+                    with ns["SessionLocal"].begin() as db:
+                        for email in batch:
+                            db.get(VaultCampaignDelivery,(campaign_id,email)).status="submitting"
+                batch_ids=send_messages(("[TEST] " if mode=="test" else "")+subject,body,batch,
+                    "vault-campaign-"+str(campaign_id)+("-test-"+secrets.token_hex(12) if mode=="test" else "-send-"+str(offset)), test=mode=="test")
+                ids.extend(batch_ids)
+                if mode=="send":
+                    with ns["SessionLocal"].begin() as db:
+                        for email,provider_id in zip(batch,batch_ids):
+                            delivery=db.get(VaultCampaignDelivery,(campaign_id,email))
+                            delivery.status="accepted"
+                            delivery.provider_id=provider_id
+                            delivery.accepted_at=datetime.utcnow()
+                        row=db.get(VaultCampaign,campaign_id)
+                        row.sent_count=len(ids)
+                        row.provider_result=json.dumps(ids)
             flash(str(len(ids))+" message(s) accepted by email provider; delivery is not confirmed.","admin")
         except (requests.RequestException, ValueError):
-            status="needs_review"
-            flash("Email request failed or outcome is uncertain. Check provider logs before retrying.","admin")
+            status="partially_sent" if ids else "needs_review"
+            if mode=="send":
+                with ns["SessionLocal"].begin() as db:
+                    for delivery in db.query(VaultCampaignDelivery).filter_by(campaign_id=campaign_id,status="submitting"):
+                        delivery.status="needs_review"
+            flash("Sending stopped. Accepted recipients were saved; check provider logs before retrying.","admin")
         if mode=="send":
             with ns["SessionLocal"].begin() as db:
                 row=db.get(VaultCampaign,campaign_id)
