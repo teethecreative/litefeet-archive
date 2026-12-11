@@ -15562,18 +15562,6 @@ def phase12_public_quick_links():
     ]
 
 
-def phase12_admin_quick_links():
-    return [
-        {"label": "Deploy Status", "endpoint": "admin_deploy_status_phase2i", "fallback": "/admin/deploy-status"},
-        {"label": "Maintenance", "endpoint": "admin_maintenance", "fallback": "/admin/maintenance"},
-        {"label": "Phase 2 Review", "endpoint": "admin_phase2_moderation", "fallback": "/admin/phase2"},
-        {"label": "Ask Feedback", "endpoint": "admin_ask_feedback_phase3f", "fallback": "/admin/ask-feedback"},
-        {"label": "Profile Corrections", "endpoint": "admin_profile_corrections_phase4e", "fallback": "/admin/profile-corrections"},
-        {"label": "Calendar Review", "endpoint": "admin_calendar_review_phase5c", "fallback": "/admin/calendar-review"},
-        {"label": "Music Feedback", "endpoint": "admin_music_feedback_phase6c", "fallback": "/admin/music-feedback"},
-    ]
-
-
 def phase12_recent_activity():
     activity = []
 
@@ -15727,13 +15715,6 @@ def phase13_public_page_descriptions():
         "/submit/start": "Submit LiteFeet records, corrections, source links, events, music, battles, awards, teams, and community context.",
         "/about": "Learn how The LiteFeet Ledger preserves LiteFeet history through community records, sources, corrections, and verification.",
     }
-
-
-def phase13_current_page_description():
-    descriptions = phase13_public_page_descriptions()
-    path = request.path.rstrip("/") or "/"
-
-    return descriptions.get(path, phase13_page_meta_defaults()["default_description"])
 
 
 def phase13_public_status_line():
@@ -19014,34 +18995,6 @@ def ledger_err_log_error_event(status_code, error=None):
 
 log_error_event = ledger_err_log_error_event
 ensure_error_events_table = ledger_err_ensure_error_events_table
-
-
-def ledger_format_admin_datetime(value):
-    if not value:
-        return ""
-
-    raw = str(value).strip()
-
-    try:
-        # Handles strings like 2026-07-04 23:56:35.155546 and ISO strings.
-        normalized = raw.replace("Z", "+00:00")
-        if " " in normalized and "T" not in normalized:
-            normalized = normalized.replace(" ", "T", 1)
-
-        dt = _ledger_err_datetime.fromisoformat(normalized)
-
-        # DB timestamps from Render/Postgres are UTC unless explicitly offset.
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=_ledger_err_timezone.utc)
-
-        local_dt = dt.astimezone(_ledger_err_ZoneInfo(LEDGER_ADMIN_TIMEZONE))
-
-        # Example: 7:56 PM Sat, 04 Jul 2026 ET
-        formatted = local_dt.strftime("%I:%M %p %a, %d %b %Y")
-        formatted = formatted.lstrip("0")
-        return f"{formatted} ET"
-    except Exception:
-        return raw
 
 
 def ledger_err_recent_summary(include_dismissed=False):
