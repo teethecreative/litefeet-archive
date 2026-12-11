@@ -1241,6 +1241,50 @@ ensure_dca_suggestion_description_column()
 # DCA ROUND 1 — CURRENT ADMIN DASHBOARD
 # ============================================================
 
+def _round1_category_summary(db, edition_id, historical_id, threshold, *, include_details=False):
+    """Read historical category counts without changing any vote records."""
+    categories = (
+        db.query(DCACategory)
+        .filter(DCACategory.edition_id == historical_id)
+        .order_by(DCACategory.name.asc())
+        .all()
+    )
+    counts = {
+        (category_id, bring_back): total
+        for category_id, bring_back, total in (
+            db.query(DCAReturnCategoryVote.category_id,
+                     DCAReturnCategoryVote.bring_back, func.count())
+            .join(DCACategorySuggestionSubmission,
+                  DCAReturnCategoryVote.submission_id == DCACategorySuggestionSubmission.id)
+            .filter(DCACategorySuggestionSubmission.edition_id == edition_id,
+                    DCAReturnCategoryVote.category_id.in_([category.id for category in categories]),
+                    DCAReturnCategoryVote.bring_back.in_([True, False]))
+            .group_by(DCAReturnCategoryVote.category_id, DCAReturnCategoryVote.bring_back)
+            .all()
+        )
+    }
+    return_results = []
+    for category in categories:
+        row = {"name": category.name, "yes": counts.get((category.id, True), 0),
+               "no": counts.get((category.id, False), 0)}
+        if include_details:
+            row = {"id": category.id, "description": category.description, **row}
+        return_results.append(row)
+    method_counts = dict(
+        db.query(DCACategorySuggestionSubmission.category_count_preference,
+                 func.count(DCACategorySuggestionSubmission.id))
+        .filter(DCACategorySuggestionSubmission.edition_id == edition_id)
+        .group_by(DCACategorySuggestionSubmission.category_count_preference)
+        .all()
+    )
+    method_labels = {
+        "top_25": "Top 25",
+        "threshold": f"Threshold: {threshold} Votes",
+        "all": "All Categories",
+    }
+    return categories, return_results, method_counts, method_labels
+
+
 def admin_round1_old():
 
     db = SessionLocal()
@@ -1288,82 +1332,9 @@ def admin_round1_old():
 
         suggestion_count = len(suggestions)
 
-        categories = (
-            db.query(DCACategory)
-            .filter(
-                DCACategory.edition_id == historical.id
-            )
-            .order_by(DCACategory.name.asc())
-            .all()
+        categories, return_results, method_counts, method_labels = _round1_category_summary(
+            db, edition.id, historical.id, threshold,
         )
-
-        return_results = []
-
-        for category in categories:
-
-            yes_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(True),
-                )
-                .count()
-            )
-
-            no_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(False),
-                )
-                .count()
-            )
-
-            return_results.append({
-                "name": category.name,
-                "yes": yes_count,
-                "no": no_count,
-            })
-
-
-        method_counts = dict(
-            db.query(
-                DCACategorySuggestionSubmission.category_count_preference,
-                func.count(
-                    DCACategorySuggestionSubmission.id
-                ),
-            )
-            .filter(
-                DCACategorySuggestionSubmission.edition_id
-                == edition.id
-            )
-            .group_by(
-                DCACategorySuggestionSubmission.category_count_preference
-            )
-            .all()
-        )
-
-        method_labels = {
-            "top_25": "Top 25",
-            "threshold": f"Threshold: {threshold} Votes",
-            "all": "All Categories",
-        }
 
         merge_targets = suggestions
 
@@ -1574,84 +1545,9 @@ def admin_round1_archive():
 
         suggestion_count = len(suggestions)
 
-        categories = (
-            db.query(DCACategory)
-            .filter(
-                DCACategory.edition_id == historical.id
-            )
-            .order_by(DCACategory.name.asc())
-            .all()
+        categories, return_results, method_counts, method_labels = _round1_category_summary(
+            db, edition.id, historical.id, threshold, include_details=True,
         )
-
-        return_results = []
-
-        for category in categories:
-
-            yes_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(True),
-                )
-                .count()
-            )
-
-            no_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(False),
-                )
-                .count()
-            )
-
-            return_results.append({
-                "id": category.id,
-                "description": category.description,
-                "name": category.name,
-                "yes": yes_count,
-                "no": no_count,
-            })
-
-
-        method_counts = dict(
-            db.query(
-                DCACategorySuggestionSubmission.category_count_preference,
-                func.count(
-                    DCACategorySuggestionSubmission.id
-                ),
-            )
-            .filter(
-                DCACategorySuggestionSubmission.edition_id
-                == edition.id
-            )
-            .group_by(
-                DCACategorySuggestionSubmission.category_count_preference
-            )
-            .all()
-        )
-
-        method_labels = {
-            "top_25": "Top 25",
-            "threshold": f"Threshold: {threshold} Votes",
-            "all": "All Categories",
-        }
 
         merge_targets = suggestions
 
