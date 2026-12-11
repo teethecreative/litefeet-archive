@@ -16,18 +16,19 @@ def admin(client):
 
 
 def test_admin_overview_reuses_existing_routes_and_pending_sources(website, database):
+    now = datetime.utcnow()
     with database[1].begin() as db:
         db.add(VaultGatheringSubmission(
             title="Studio Event", gathering_type="lab", start_date="2026-12-05",
             start_time="18:00", end_time="20:00", hosts="Studio",
             address="123 Example Street", status="pending",
-            created_at=datetime(2026, 11, 1, 12)))
+            created_at=now - timedelta(days=3)))
         db.add(BetaFeedback(email="feedback@example.org", message="Beta issue",
-                            status="new", created_at=datetime(2026, 11, 3, 10)))
+                            status="new", created_at=now - timedelta(days=1)))
         db.add(VaultArchiveVerification(record_slug="example-event", visitor_hash="hash1",
                                          vote="disputed", explanation="Needs verification",
                                          moderation_status="pending",
-                                         created_at=datetime(2026, 11, 2, 8)))
+                                         created_at=now - timedelta(days=2)))
     client = website.test_client()
     assert client.get("/admin").status_code in (302, 303, 401, 403)
     token = admin(client)
