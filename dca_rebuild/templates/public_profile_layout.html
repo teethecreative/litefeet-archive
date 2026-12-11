@@ -44,8 +44,12 @@
         <div class="lfv-profile-wall-actions"><p>Messages are held for review before publication.</p><button type="submit">Send message</button></div>
       </form>
       {% else %}
+      {% if wall.verification_available %}
       <p>Verify your email to leave a message.</p>
       <p><a href="{{ url_for('dca_verify_email',profile=profile.href,wall=1) }}">Verify email →</a></p>
+      {% else %}
+      <p>Profile messages are temporarily unavailable. Please check back later.</p>
+      {% endif %}
       {% endif %}
     </details>
     <button type="button" id="lfv-locked-share" data-profile-url="https://thelitefeetvault.com{{ profile.href }}">Send profile link <span aria-hidden="true">↗</span></button>
