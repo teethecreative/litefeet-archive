@@ -94,7 +94,7 @@
   <section class="lfwr-section lfwr-updates"><p class="lfwr-kicker">05 / PROJECT UPDATES</p><h2>Follow the progress.</h2><p>As the project develops, this page will publish confirmed news about choreography, rehearsal opportunities, venue arrangements and the official record application. The attempt is not yet formally approved.</p></section>
 </main>
 {% include "_footer.html" %}
-<script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script>
+
 <script>
 (function(){var select=document.getElementById("lfwr-role");if(!select)return;function show(){var v=select.value;document.querySelectorAll(".lfwr-conditional").forEach(function(el){el.hidden=!!v && !el.dataset.forRoles.split(" ").includes(v);});}select.addEventListener("change",show);show();})();
 </script>
