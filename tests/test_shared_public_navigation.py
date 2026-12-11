@@ -42,7 +42,15 @@ def test_audited_pages_load_navigation_controller_only_from_shared_partial():
         "calendar_public.html",
         "dca_final_voting.html",
         "media_home.html",
+        "music_timeline.html",
+        "about_founder.html",
+        "about_story.html",
+        "vault_calendar.html",
     ):
         source = (TEMPLATES / name).read_text(encoding="utf-8")
         assert source.count('"_navigation.html"') == 1, name
         assert "js/litefeet-sitewide.js" not in source, name
+        head = re.split(r"</head>", source, maxsplit=1, flags=re.I)[0]
+        assert head.count("js/lfv-theme-init.js") == 1, name
+        assert head.index("js/lfv-theme-init.js") < head.index("stylesheet"), name
+        assert "litefeet-ledger-theme" not in head, name
