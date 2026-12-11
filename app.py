@@ -5060,10 +5060,6 @@ def update_submission_status(submission_id):
 
 
 
-@app.context_processor
-def inject_logged_in_user():
-    return {"logged_in_user": current_user()}
-
 
 init_db()
 ensure_dancer_tables()
