@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import re
 import secrets
 
-from flask import abort, flash, redirect, render_template, request, session, url_for
+from flask import current_app, abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 
 from dca_rebuild.models import Base
@@ -181,7 +181,7 @@ def install_profile_wall(app, session_factory, private_hash, admin_required):
                               created_at=p.created_at) for p in approved]
             return dict(posts=posts, csrf=_csrf(), can_post=bool(who or admin),
                         can_moderate=bool(owner or admin), is_admin=admin,
-                        pending=pending)
+                        pending=pending, verification_available="dca_verify_email" in current_app.view_functions)
         return {"vault_wall_view": wall_view}
 
     @app.post("/profile-wall/post", endpoint="vault_wall_post")

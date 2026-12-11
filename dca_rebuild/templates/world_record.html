@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ seo.title }}</title>
   {% include "_seo_head.html" %}
-  <script>(function(){try{document.documentElement.dataset.theme=localStorage.getItem("litefeet-ledger-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}})();</script>
+  <script src="{{ url_for('static', filename='js/lfv-theme-init.js', v='20261123') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-editorial-v2.css') }}">
@@ -94,7 +94,7 @@
   <section class="lfwr-section lfwr-updates"><p class="lfwr-kicker">05 / PROJECT UPDATES</p><h2>Follow the progress.</h2><p>As the project develops, this page will publish confirmed news about choreography, rehearsal opportunities, venue arrangements and the official record application. The attempt is not yet formally approved.</p></section>
 </main>
 {% include "_footer.html" %}
-<script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script>
+
 <script>
 (function(){var select=document.getElementById("lfwr-role");if(!select)return;function show(){var v=select.value;document.querySelectorAll(".lfwr-conditional").forEach(function(el){el.hidden=!!v && !el.dataset.forRoles.split(" ").includes(v);});}select.addEventListener("change",show);show();})();
 </script>

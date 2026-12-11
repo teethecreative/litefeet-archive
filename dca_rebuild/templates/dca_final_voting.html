@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="{{ url_for('static', filename='js/lfv-theme-init.js', v='20261123') }}"></script>
+
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DCA 2026 Voting | The LiteFeet Vault</title>
 <link rel="stylesheet" href="{{ url_for('static',filename='css/dca.css') }}">
@@ -79,5 +81,5 @@
 </main>
 {% include "_footer.html" %}
 <script defer src="{{ url_for('static',filename='js/dca-final-voting.js',v='20261201-ballot-status') }}"></script>
-<script defer src="{{ url_for('static',filename='js/litefeet-sitewide.js') }}"></script>
+
 </body></html>

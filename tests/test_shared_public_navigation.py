@@ -27,3 +27,36 @@ def test_profile_claim_and_account_templates_inherit_navigation_controller():
                  "vault_development_feedback", "music_release_public",
                  "world_record_thanks"):
         assert '"_navigation.html"' in (TEMPLATES / (name + ".html")).read_text(encoding="utf-8")
+
+
+
+def test_audited_pages_load_navigation_controller_only_from_shared_partial():
+    shared = (TEMPLATES / "_navigation.html").read_text(encoding="utf-8")
+    assert shared.count("js/litefeet-sitewide.js") == 1
+    for name in (
+        "ledger_home.html",
+        "award_landing.html",
+        "vault_section.html",
+        "world_record.html",
+        "public_profile.html",
+        "calendar_public.html",
+        "dca_final_voting.html",
+        "media_home.html",
+        "music_timeline.html",
+        "about_founder.html",
+        "about_story.html",
+        "vault_calendar.html",
+        "vault_submit.html",
+        "archive_record.html",
+        "dca_2023_archive.html",
+        "vault_calendar_event.html",
+        "lfa_home.html",
+        "hypeitup_awards.html",
+    ):
+        source = (TEMPLATES / name).read_text(encoding="utf-8")
+        assert source.count('"_navigation.html"') == 1, name
+        assert "js/litefeet-sitewide.js" not in source, name
+        head = re.split(r"</head>", source, maxsplit=1, flags=re.I)[0]
+        assert head.count("js/lfv-theme-init.js") == 1, name
+        assert head.index("js/lfv-theme-init.js") < head.index("stylesheet"), name
+        assert "litefeet-ledger-theme" not in head, name

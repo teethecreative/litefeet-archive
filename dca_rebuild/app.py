@@ -1241,6 +1241,50 @@ ensure_dca_suggestion_description_column()
 # DCA ROUND 1 — CURRENT ADMIN DASHBOARD
 # ============================================================
 
+def _round1_category_summary(db, edition_id, historical_id, threshold, *, include_details=False):
+    """Read historical category counts without changing any vote records."""
+    categories = (
+        db.query(DCACategory)
+        .filter(DCACategory.edition_id == historical_id)
+        .order_by(DCACategory.name.asc())
+        .all()
+    )
+    counts = {
+        (category_id, bring_back): total
+        for category_id, bring_back, total in (
+            db.query(DCAReturnCategoryVote.category_id,
+                     DCAReturnCategoryVote.bring_back, func.count())
+            .join(DCACategorySuggestionSubmission,
+                  DCAReturnCategoryVote.submission_id == DCACategorySuggestionSubmission.id)
+            .filter(DCACategorySuggestionSubmission.edition_id == edition_id,
+                    DCAReturnCategoryVote.category_id.in_([category.id for category in categories]),
+                    DCAReturnCategoryVote.bring_back.in_([True, False]))
+            .group_by(DCAReturnCategoryVote.category_id, DCAReturnCategoryVote.bring_back)
+            .all()
+        )
+    }
+    return_results = []
+    for category in categories:
+        row = {"name": category.name, "yes": counts.get((category.id, True), 0),
+               "no": counts.get((category.id, False), 0)}
+        if include_details:
+            row = {"id": category.id, "description": category.description, **row}
+        return_results.append(row)
+    method_counts = dict(
+        db.query(DCACategorySuggestionSubmission.category_count_preference,
+                 func.count(DCACategorySuggestionSubmission.id))
+        .filter(DCACategorySuggestionSubmission.edition_id == edition_id)
+        .group_by(DCACategorySuggestionSubmission.category_count_preference)
+        .all()
+    )
+    method_labels = {
+        "top_25": "Top 25",
+        "threshold": f"Threshold: {threshold} Votes",
+        "all": "All Categories",
+    }
+    return categories, return_results, method_counts, method_labels
+
+
 def admin_round1_old():
 
     db = SessionLocal()
@@ -1288,82 +1332,9 @@ def admin_round1_old():
 
         suggestion_count = len(suggestions)
 
-        categories = (
-            db.query(DCACategory)
-            .filter(
-                DCACategory.edition_id == historical.id
-            )
-            .order_by(DCACategory.name.asc())
-            .all()
+        categories, return_results, method_counts, method_labels = _round1_category_summary(
+            db, edition.id, historical.id, threshold,
         )
-
-        return_results = []
-
-        for category in categories:
-
-            yes_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(True),
-                )
-                .count()
-            )
-
-            no_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(False),
-                )
-                .count()
-            )
-
-            return_results.append({
-                "name": category.name,
-                "yes": yes_count,
-                "no": no_count,
-            })
-
-
-        method_counts = dict(
-            db.query(
-                DCACategorySuggestionSubmission.category_count_preference,
-                func.count(
-                    DCACategorySuggestionSubmission.id
-                ),
-            )
-            .filter(
-                DCACategorySuggestionSubmission.edition_id
-                == edition.id
-            )
-            .group_by(
-                DCACategorySuggestionSubmission.category_count_preference
-            )
-            .all()
-        )
-
-        method_labels = {
-            "top_25": "Top 25",
-            "threshold": f"Threshold: {threshold} Votes",
-            "all": "All Categories",
-        }
 
         merge_targets = suggestions
 
@@ -1574,84 +1545,9 @@ def admin_round1_archive():
 
         suggestion_count = len(suggestions)
 
-        categories = (
-            db.query(DCACategory)
-            .filter(
-                DCACategory.edition_id == historical.id
-            )
-            .order_by(DCACategory.name.asc())
-            .all()
+        categories, return_results, method_counts, method_labels = _round1_category_summary(
+            db, edition.id, historical.id, threshold, include_details=True,
         )
-
-        return_results = []
-
-        for category in categories:
-
-            yes_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(True),
-                )
-                .count()
-            )
-
-            no_count = (
-                db.query(DCAReturnCategoryVote)
-                .join(
-                    DCACategorySuggestionSubmission,
-                    DCAReturnCategoryVote.submission_id
-                    == DCACategorySuggestionSubmission.id,
-                )
-                .filter(
-                    DCACategorySuggestionSubmission.edition_id
-                    == edition.id,
-                    DCAReturnCategoryVote.category_id
-                    == category.id,
-                    DCAReturnCategoryVote.bring_back.is_(False),
-                )
-                .count()
-            )
-
-            return_results.append({
-                "id": category.id,
-                "description": category.description,
-                "name": category.name,
-                "yes": yes_count,
-                "no": no_count,
-            })
-
-
-        method_counts = dict(
-            db.query(
-                DCACategorySuggestionSubmission.category_count_preference,
-                func.count(
-                    DCACategorySuggestionSubmission.id
-                ),
-            )
-            .filter(
-                DCACategorySuggestionSubmission.edition_id
-                == edition.id
-            )
-            .group_by(
-                DCACategorySuggestionSubmission.category_count_preference
-            )
-            .all()
-        )
-
-        method_labels = {
-            "top_25": "Top 25",
-            "threshold": f"Threshold: {threshold} Votes",
-            "all": "All Categories",
-        }
 
         merge_targets = suggestions
 
@@ -2686,6 +2582,30 @@ def admin_lfa_reject(submission_id):
         db.close()
 
 
+def _lfa_record_form_values(form):
+    """Normalize and validate the shared LFA admin record form."""
+    fields = ("record_type", "category_name", "person_name", "team_name",
+              "additional_details", "source_information")
+    values = {field: (form.get(field) or "").strip() for field in fields}
+    try:
+        year = int((form.get("year") or "").strip())
+    except ValueError:
+        year = 0
+    if year not in {2023, 2024, 2025, 2026}:
+        return None, "Choose a valid year."
+    if values["record_type"] not in {
+        "nomination", "award_winner", "hall_of_fame",
+        "litefeet_achievement", "litefeet_humanitarian",
+    }:
+        return None, "Choose a valid record type."
+    if not values["category_name"] or not values["person_name"]:
+        return None, "Category/Honor and Person are required."
+    values["year"] = year
+    for field in ("team_name", "additional_details", "source_information"):
+        values[field] = values[field] or None
+    return values, None
+
+
 @app.route(
     "/admin/lfa/submissions/<int:submission_id>/edit-approve",
     methods=["GET", "POST"]
@@ -2704,93 +2624,12 @@ def admin_lfa_edit_approve(submission_id):
             abort(404)
 
         if request.method == "POST":
-            year_raw = (
-                request.form.get("year") or ""
-            ).strip()
+            values, error = _lfa_record_form_values(request.form)
+            if error:
+                flash(error)
+                return redirect(url_for("admin_lfa_edit_approve", submission_id=submission.id))
 
-            record_type = (
-                request.form.get("record_type") or ""
-            ).strip()
-
-            category_name = (
-                request.form.get("category_name") or ""
-            ).strip()
-
-            person_name = (
-                request.form.get("person_name") or ""
-            ).strip()
-
-            team_name = (
-                request.form.get("team_name") or ""
-            ).strip()
-
-            additional_details = (
-                request.form.get("additional_details") or ""
-            ).strip()
-
-            source_information = (
-                request.form.get("source_information") or ""
-            ).strip()
-
-            allowed_types = {
-                "nomination",
-                "award_winner",
-                "hall_of_fame",
-                "litefeet_achievement",
-                "litefeet_humanitarian",
-            }
-
-            try:
-                year = int(year_raw)
-            except ValueError:
-                year = 0
-
-            if year not in {2023, 2024, 2025, 2026}:
-                flash("Choose a valid year.")
-
-                return redirect(
-                    url_for(
-                        "admin_lfa_edit_approve",
-                        submission_id=submission.id,
-                    )
-                )
-
-            if record_type not in allowed_types:
-                flash("Choose a valid record type.")
-
-                return redirect(
-                    url_for(
-                        "admin_lfa_edit_approve",
-                        submission_id=submission.id,
-                    )
-                )
-
-            if not category_name or not person_name:
-                flash(
-                    "Category/Honor and Person are required."
-                )
-
-                return redirect(
-                    url_for(
-                        "admin_lfa_edit_approve",
-                        submission_id=submission.id,
-                    )
-                )
-
-            record = LFARecord(
-                year=year,
-                record_type=record_type,
-                category_name=category_name,
-                person_name=person_name,
-                team_name=team_name or None,
-                additional_details=(
-                    additional_details or None
-                ),
-                source_information=(
-                    source_information or None
-                ),
-                source_submission_id=submission.id,
-            )
+            record = LFARecord(**values, source_submission_id=submission.id)
 
             db.add(record)
 
@@ -2830,77 +2669,12 @@ def admin_lfa_new_record():
 
     try:
         if request.method == "POST":
-            year_raw = (
-                request.form.get("year") or ""
-            ).strip()
+            values, error = _lfa_record_form_values(request.form)
+            if error:
+                flash(error)
+                return redirect(url_for("admin_lfa_new_record"))
 
-            record_type = (
-                request.form.get("record_type") or ""
-            ).strip()
-
-            category_name = (
-                request.form.get("category_name") or ""
-            ).strip()
-
-            person_name = (
-                request.form.get("person_name") or ""
-            ).strip()
-
-            team_name = (
-                request.form.get("team_name") or ""
-            ).strip()
-
-            additional_details = (
-                request.form.get("additional_details") or ""
-            ).strip()
-
-            source_information = (
-                request.form.get("source_information") or ""
-            ).strip()
-
-            allowed_types = {
-                "nomination",
-                "award_winner",
-                "hall_of_fame",
-                "litefeet_achievement",
-                "litefeet_humanitarian",
-            }
-
-            try:
-                year = int(year_raw)
-            except ValueError:
-                year = 0
-
-            if year not in {2023, 2024, 2025, 2026}:
-                flash("Choose a valid year.")
-                return redirect(
-                    url_for("admin_lfa_new_record")
-                )
-
-            if record_type not in allowed_types:
-                flash("Choose a valid record type.")
-                return redirect(
-                    url_for("admin_lfa_new_record")
-                )
-
-            if not category_name or not person_name:
-                flash(
-                    "Category/Honor and Person are required."
-                )
-                return redirect(
-                    url_for("admin_lfa_new_record")
-                )
-
-            record = LFARecord(
-                year=year,
-                record_type=record_type,
-                category_name=category_name,
-                person_name=person_name,
-                team_name=team_name or None,
-                additional_details=additional_details or None,
-                source_information=source_information or None,
-                source_submission_id=None,
-            )
+            record = LFARecord(**values, source_submission_id=None)
 
             db.add(record)
             db.commit()
@@ -2944,87 +2718,13 @@ def admin_lfa_edit_record(record_id):
             abort(404)
 
         if request.method == "POST":
-            year_raw = (
-                request.form.get("year") or ""
-            ).strip()
+            values, error = _lfa_record_form_values(request.form)
+            if error:
+                flash(error)
+                return redirect(url_for("admin_lfa_edit_record", record_id=record.id))
 
-            record_type = (
-                request.form.get("record_type") or ""
-            ).strip()
-
-            category_name = (
-                request.form.get("category_name") or ""
-            ).strip()
-
-            person_name = (
-                request.form.get("person_name") or ""
-            ).strip()
-
-            team_name = (
-                request.form.get("team_name") or ""
-            ).strip()
-
-            additional_details = (
-                request.form.get("additional_details") or ""
-            ).strip()
-
-            source_information = (
-                request.form.get("source_information") or ""
-            ).strip()
-
-            allowed_types = {
-                "nomination",
-                "award_winner",
-                "hall_of_fame",
-                "litefeet_achievement",
-                "litefeet_humanitarian",
-            }
-
-            try:
-                year = int(year_raw)
-            except ValueError:
-                year = 0
-
-            if year not in {2023, 2024, 2025, 2026}:
-                flash("Choose a valid year.")
-                return redirect(
-                    url_for(
-                        "admin_lfa_edit_record",
-                        record_id=record.id
-                    )
-                )
-
-            if record_type not in allowed_types:
-                flash("Choose a valid record type.")
-                return redirect(
-                    url_for(
-                        "admin_lfa_edit_record",
-                        record_id=record.id
-                    )
-                )
-
-            if not category_name or not person_name:
-                flash(
-                    "Category/Honor and Person are required."
-                )
-                return redirect(
-                    url_for(
-                        "admin_lfa_edit_record",
-                        record_id=record.id
-                    )
-                )
-
-            record.year = year
-            record.record_type = record_type
-            record.category_name = category_name
-            record.person_name = person_name
-            record.team_name = team_name or None
-            record.additional_details = (
-                additional_details or None
-            )
-            record.source_information = (
-                source_information or None
-            )
+            for field, value in values.items():
+                setattr(record, field, value)
 
             db.commit()
 
