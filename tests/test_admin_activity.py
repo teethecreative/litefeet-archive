@@ -122,7 +122,7 @@ def test_overview_is_short_cross_section_but_history_remains_complete(website, d
     assert "Development update 8" in history
     assert "Historic dance event" in history
     assert "/people/example" in history
-    with database[1]() as db:
+    with website.test_request_context("/admin/activity"), database[1]() as db:
         rows, _ = _fetch_activity(db, period="30", size=20)
     assert len(rows) >= 11
     assert all(rows[i]["iso_at"] >= rows[i+1]["iso_at"] for i in range(len(rows)-1))
