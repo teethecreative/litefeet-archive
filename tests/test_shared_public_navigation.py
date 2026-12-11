@@ -46,6 +46,12 @@ def test_audited_pages_load_navigation_controller_only_from_shared_partial():
         "about_founder.html",
         "about_story.html",
         "vault_calendar.html",
+        "vault_submit.html",
+        "archive_record.html",
+        "dca_2023_archive.html",
+        "vault_calendar_event.html",
+        "lfa_home.html",
+        "hypeitup_awards.html",
     ):
         source = (TEMPLATES / name).read_text(encoding="utf-8")
         assert source.count('"_navigation.html"') == 1, name
