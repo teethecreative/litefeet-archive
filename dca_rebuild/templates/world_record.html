@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ seo.title }}</title>
   {% include "_seo_head.html" %}
-  <script>(function(){try{document.documentElement.dataset.theme=localStorage.getItem("litefeet-ledger-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}})();</script>
+  <script src="{{ url_for('static', filename='js/lfv-theme-init.js', v='20261123') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-editorial-v2.css') }}">
