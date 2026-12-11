@@ -15,6 +15,8 @@ def database(tmp_path):
         if not (make_url(url).database or '').endswith('_tests'):
             raise RuntimeError('TEST_DATABASE_URL must name a disposable database ending in _tests')
     engine = create_engine(url, connect_args={'timeout': 20} if url.startswith('sqlite:') else {})
+    # Register models installed late by the production app before creating the test schema.
+    from dca_rebuild import profile_owner_editor  # noqa: F401
     Base.metadata.create_all(engine)
     factory = sessionmaker(engine)
     with factory.begin() as db:
