@@ -5100,122 +5100,9 @@ def update_submission_status(submission_id):
 
 
 
-def ensure_portal_tables():
-    dialect = engine.dialect.name
-
-    if dialect == "postgresql":
-        request_id = "id SERIAL PRIMARY KEY"
-    else:
-        request_id = "id INTEGER PRIMARY KEY AUTOINCREMENT"
-
-    with engine.begin() as conn:
-        conn.execute(
-            text(
-                f"""
-                CREATE TABLE IF NOT EXISTS role_requests (
-                    {request_id},
-                    user_id INTEGER NOT NULL,
-                    requested_role TEXT NOT NULL,
-                    reason TEXT,
-                    status TEXT DEFAULT 'Pending Review',
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
-        )
-
-        if dialect == "postgresql":
-            conn.execute(text("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS contributor_user_id INTEGER"))
-            conn.execute(text("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS anonymous_submission INTEGER DEFAULT 0"))
-        else:
-            existing_columns = {
-                row[1] for row in conn.execute(text("PRAGMA table_info(submissions)")).fetchall()
-            }
-
-            if "contributor_user_id" not in existing_columns:
-                conn.execute(text("ALTER TABLE submissions ADD COLUMN contributor_user_id INTEGER"))
-
-            if "anonymous_submission" not in existing_columns:
-                conn.execute(text("ALTER TABLE submissions ADD COLUMN anonymous_submission INTEGER DEFAULT 0"))
-
-
 @app.context_processor
 def inject_logged_in_user():
     return {"logged_in_user": current_user()}
-
-
-def get_contribution_points(user_id):
-    submission_count = fetch_all(
-        """
-        SELECT COUNT(*) AS total
-        FROM submissions
-        WHERE contributor_user_id = :user_id
-        """,
-        {"user_id": user_id},
-    )[0]["total"]
-
-    profile_count = fetch_all(
-        """
-        SELECT COUNT(*) AS total
-        FROM dancer_profiles
-        WHERE user_id = :user_id
-        """,
-        {"user_id": user_id},
-    )[0]["total"]
-
-    return {
-        "submission_count": submission_count,
-        "profile_count": profile_count,
-        "points": (submission_count * 5) + (profile_count * 10),
-    }
-
-
-def create_role_request(user_id, requested_role, reason):
-    existing = fetch_all(
-        """
-        SELECT id
-        FROM role_requests
-        WHERE user_id = :user_id
-        AND requested_role = :requested_role
-        AND status = 'Pending Review'
-        LIMIT 1
-        """,
-        {
-            "user_id": user_id,
-            "requested_role": requested_role,
-        },
-    )
-
-    if existing:
-        return
-
-    execute_query(
-        """
-        INSERT INTO role_requests (
-            user_id,
-            requested_role,
-            reason,
-            status,
-            created_at
-        )
-        VALUES (
-            :user_id,
-            :requested_role,
-            :reason,
-            :status,
-            :created_at
-        )
-        """,
-        {
-            "user_id": user_id,
-            "requested_role": requested_role,
-            "reason": reason,
-            "status": "Pending Review",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
-        },
-    )
-
-
 
 
 init_db()
@@ -7953,45 +7840,6 @@ def ensure_verification_tables():
             ]:
                 if col_name not in existing:
                     conn.execute(text(f"ALTER TABLE verification_votes ADD COLUMN {col_name} {col_type}"))
-
-
-def parse_submission_details(record_or_details):
-    import json
-
-    if record_or_details is None:
-        return {}
-
-    raw = record_or_details
-
-    try:
-        if hasattr(record_or_details, "get") and record_or_details.get("details_json") is not None:
-            raw = record_or_details.get("details_json")
-    except Exception:
-        pass
-
-    try:
-        if not isinstance(raw, (str, list, dict)) and raw["details_json"] is not None:
-            raw = raw["details_json"]
-    except Exception:
-        pass
-
-    if raw is None:
-        return {}
-
-    if isinstance(raw, (list, dict)):
-        return raw
-
-    if isinstance(raw, str):
-        raw = raw.strip()
-        if not raw:
-            return {}
-
-        try:
-            return json.loads(raw)
-        except Exception:
-            return {}
-
-    return {}
 
 
 def get_detail_value(record_or_details, label):
