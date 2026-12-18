@@ -5371,11 +5371,15 @@ from dca_rebuild.world_record import install_world_record
 install_world_record(app, globals())
 
 
-# Every unknown route, including old URLs without a valid destination, uses
-# the same branded 404 page. Return 404 (not a redirect or a soft 404) so
+# Ordinary unknown routes use the branded 404 page; scanner probes are minimal.
+# Return 404 (not a redirect or a soft 404) so
 # search engines can remove genuinely missing URLs from their index.
 @app.errorhandler(404)
 def vault_missing_url(error):
+    path = request.path.lower()
+    # Only recognizable scanner targets; ordinary missing pages stay branded.
+    if any(part in {".env", ".git", ".svn", ".aws", ".htaccess", ".htpasswd"} for part in path.split("/")) or path.startswith(("/wp-admin/", "/wp-includes/", "/wp-content/")) or path in {"/wp-login.php", "/xmlrpc.php", "/wp-admin"}:
+        return "Not found\n", 404, {"Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"}
     return render_template("error_404.html"), 404, {"X-Robots-Tag": "noindex, follow"}
 
 
