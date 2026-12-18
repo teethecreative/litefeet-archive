@@ -215,7 +215,12 @@ def install_sharing(app):
 
     @app.get("/favicon.ico")
     def vault_favicon():
-        return send_from_directory(app.static_folder, "favicon.ico", mimetype="image/x-icon")
+        return send_from_directory(app.static_folder, "favicon.ico", mimetype="image/x-icon", max_age=2592000)
+
+    @app.get("/apple-touch-icon.png")
+    @app.get("/apple-touch-icon-precomposed.png")
+    def vault_apple_touch_icon():
+        return send_from_directory(app.static_folder, "apple-touch-icon.png", mimetype="image/png", max_age=2592000)
 
     @app.get("/site.webmanifest")
     def vault_manifest():
