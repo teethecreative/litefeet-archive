@@ -258,6 +258,22 @@ LEDGER_ANALYTICS_SESSION_KEY = "ledger_analytics_visitor_id"
 
 
 @app.after_request
+def cache_versioned_public_assets(response):
+    # Never extend caching for dynamic, personalized or uploaded content.
+    if request.endpoint != "static" or response.status_code not in (200, 304):
+        return response
+    if response.cache_control.private or response.cache_control.no_store or "Set-Cookie" in response.headers:
+        return response
+    filename = request.view_args.get("filename", "") if request.view_args else ""
+    icons = {"favicon.ico", "favicon-16x16.png", "favicon-32x32.png", "apple-touch-icon.png"}
+    if filename in icons or (filename.lower().endswith((".css", ".js")) and request.args.get("v")):
+        response.cache_control.no_cache = None
+        response.cache_control.public = True
+        response.cache_control.max_age = 2592000
+    return response
+
+
+@app.after_request
 def record_ledger_page_view(response):
     if request.method != "GET" or response.status_code != 200:
         return response
