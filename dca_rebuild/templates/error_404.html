@@ -33,7 +33,11 @@ main.lfv-error {width:min(100% - 36px,930px);margin:0 auto;padding:clamp(32px,6v
 <p>The link may be outdated or this page may have moved. Explore the Vault below.</p>
 <p class="requested">Requested URL: <code>{{ request.path|truncate(120, True, '…') }}</code></p>
 <section class="options" aria-labelledby="missing-options">
-<h2 id="missing-options">Explore the Vault</h2>
+<h2 id="missing-options">What were you looking for?</h2>
+<form action="{{ url_for('vault_timeline') }}" method="get" role="search">
+<label for="missing-search">Search the historical timeline</label>
+<input id="missing-search" name="q" type="search" required><button type="submit">Search</button>
+</form>
 <nav class="links" aria-label="Find what you were looking for">
 <a href="{{ url_for('vault_archive_people') }}">People &amp; Teams</a>
 <a href="{{ url_for('vault_timeline') }}">History &amp; Timeline</a>
