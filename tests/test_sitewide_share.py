@@ -12,7 +12,7 @@ def head(response):
 def test_sitewide_icons_and_manifest(website):
     client = website.test_client()
     for path in ("/", "/write-ins", "/awards", "/calendar", "/archive/timeline"):
-        response = client.get(path)
+        response = client.get(path, follow_redirects=True)
         assert response.status_code == 200
         markup = head(response)
         assert f'/favicon.ico?v={VERSION}' in markup
@@ -83,7 +83,7 @@ def test_share_builder_only_reads_the_current_page_source(website):
 def test_page_share_ui_excludes_off_page_content_chooser(website):
     client = website.test_client()
     for path in ("/", "/about", "/calendar", "/archive/timeline", "/awards/dancers-choice/2026"):
-        response = client.get(path)
+        response = client.get(path, follow_redirects=True)
         assert response.status_code == 200
         html = response.get_data(as_text=True)
         assert 'id="lfv-page-options"' in html

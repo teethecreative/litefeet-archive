@@ -4,9 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ seo.title }}</title>
 {% include "_seo_head.html" %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-editorial-v2.css') }}">
+{% include "_vault_styles.html" %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-consistency-v5.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dca-phase9e.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dca-2026-minimal.css', v='20261123b') }}">

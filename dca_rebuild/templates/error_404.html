@@ -4,9 +4,7 @@
 <meta name="robots" content="noindex, follow">
 <title>Page Not Found | The LiteFeet Vault</title>
 <link rel="icon" href="{{ url_for('static',filename='favicon.ico') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/dca.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/litefeet-sitewide.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/lfv-editorial-v2.css') }}">
+{% include "_vault_styles.html" %}
 <style>
 main.lfv-error {width:min(100% - 36px,930px);margin:0 auto;padding:clamp(32px,6vw,84px) 0 80px;background:transparent;color:var(--lfv-ink);}
 .lfv-error .kicker{color:var(--lfv-gold)!important;font-size:.75rem;font-weight:850;letter-spacing:.13em;margin:0 0 14px;}

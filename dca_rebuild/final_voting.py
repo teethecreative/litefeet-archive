@@ -76,7 +76,14 @@ class WriteIn(Base):
     normalized_name=Column(String(250),nullable=False)
     __table_args__=(UniqueConstraint("category_id","normalized_name"),)
 
-TABLES=[x.__table__ for x in (Election,Category,Candidate,Gate,Ballot,Vote,Audit,WriteIn)]
+class CandidateMerge(Base):
+    __tablename__="dca_final_candidate_merges_2026"
+    source_id=Column(Integer,primary_key=True)
+    target_id=Column(Integer,nullable=False,index=True)
+    reason=Column(Text,nullable=False)
+    created_at=Column(DateTime,default=now,nullable=False)
+
+TABLES=[x.__table__ for x in (Election,Category,Candidate,Gate,Ballot,Vote,Audit,WriteIn,CandidateMerge)]
 
 def normalize_writein(value):
     return " ".join(unicodedata.normalize("NFKC",value).split()).casefold()
@@ -128,7 +135,10 @@ def tally(db,cutoff=None):
     q=db.query(Vote.candidate_id,func.count(Vote.id)).join(Ballot,Ballot.id==Vote.ballot_id)
     if cutoff is None:q=q.filter(Vote.invalidated_at.is_(None))
     else:q=q.filter(Ballot.submitted_at<cutoff,(Vote.invalidated_at.is_(None)) | (Vote.invalidated_at>=cutoff))
-    return dict(q.group_by(Vote.candidate_id).all())
+    totals=dict(q.group_by(Vote.candidate_id).all())
+    for source,target in db.query(CandidateMerge.source_id,CandidateMerge.target_id):
+        totals[target]=totals.get(target,0)+totals.pop(source,0)
+    return totals
 def midnight(t):
     return t.replace(tzinfo=timezone.utc).astimezone(NY).replace(hour=0,minute=0,second=0,microsecond=0).astimezone(timezone.utc).replace(tzinfo=None)
 def category_open(c,t):
@@ -273,6 +283,20 @@ def install_final_voting(app,ns):
                     if action=="approve_writein":p.active=True
                     else:p.disqualified_at=t
                     detail=f"{p.id}: {p.name}"
+                elif action=="merge":
+                    source=db.get(Candidate,request.form.get("id",type=int))
+                    target=db.get(Candidate,request.form.get("target_id",type=int))
+                    reason=request.form.get("reason","").strip()[:500]
+                    if (not source or not target or source.id==target.id or not reason
+                        or source.category_id!=target.category_id or not source.active or not target.active
+                        or source.disqualified_at or target.disqualified_at
+                        or db.get(CandidateMerge,source.id) or db.get(CandidateMerge,target.id)
+                        or db.query(CandidateMerge).filter_by(target_id=source.id).first()):
+                        abort(400)
+                    db.add(CandidateMerge(source_id=source.id,target_id=target.id,reason=reason))
+                    source.active=False
+                    source.disqualified_at=t
+                    detail=f"{source.id} -> {target.id}: {reason}; original votes preserved"
                 elif action=="disqualify":
                     p=db.get(Candidate,request.form.get("id",type=int));reason=request.form.get("reason","").strip()
                     if not p or not p.active or p.disqualified_at or not reason:abort(400)

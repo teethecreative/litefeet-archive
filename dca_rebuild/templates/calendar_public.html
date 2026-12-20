@@ -2,9 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Upcoming Calendar | The LiteFeet Vault</title>
 {% include "_seo_head.html" %}
-<link rel="stylesheet" href="{{ url_for('static',filename='css/dca.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/litefeet-sitewide.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/lfv-editorial-v2.css') }}">
+{% include "_vault_styles.html" %}
 <style>
 .lfv-calendar-public{max-width:1120px;margin:auto;padding:32px 22px 80px}
 .lfv-calendar-public h1{font-size:clamp(2.2rem,5vw,3.8rem);margin:8px 0}

@@ -170,8 +170,8 @@ def test_sitewide_brand_public_templates_use_same_shell():
         "round1_success.html",
     ):
         html = (templates / name).read_text()
-        assert "litefeet-sitewide.css" in html, name
-        assert "lfv-editorial-v2.css" in html, name
+        assert "litefeet-sitewide.css" in html or '_vault_styles.html' in html, name
+        assert "lfv-editorial-v2.css" in html or '_vault_styles.html' in html, name
         assert "_navigation.html" in html, name
 
 

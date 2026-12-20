@@ -20,8 +20,8 @@ def test_ready_navigation_and_every_active_link(website):
     client = website.test_client()
     html = client.get('/').get_data(as_text=True)
     items = navigation(html)
-    assert [x[1] for x in SECTION_CATALOG] == ['Home','The Archive','People & Teams','History & Timeline','Upcoming Calendar','Awards & Recognition','Lock In Card Battle Game','Music','Media','Stories & Media','Community','About']
-    assert [x['label'] for x in items] == ['Home','The Archive','People & Teams','History & Timeline','Upcoming Calendar','Awards & Recognition','Lock In Card Battle Game','Music','About']
+    assert [x[1] for x in SECTION_CATALOG] == ['Home','The Archive','People & Teams','History & Timeline','Upcoming Calendar','Awards & Recognition','Lock In Card Battle Game','Music','Editorial','Media','Stories & Media','Community','About']
+    assert [x['label'] for x in items] == ['Home','The Archive','People & Teams','History & Timeline','Upcoming Calendar','Awards & Recognition','Lock In Card Battle Game','Music','Editorial','About']
     links = [x['href'] for x in items] + [c['href'] for x in items for c in x['children']]
     assert not any('/admin' in x or '/nominations' in x for x in links)
     assert not any(x in links for x in ['/people','/stories','/media'])
@@ -137,7 +137,7 @@ def test_nested_right_drawer_keyboard_and_program_links(website,width):
             assert panel.is_visible()
             page.screenshot(path=f'/tmp/vault-phase1-menu-{width}.png')
             assert abs(panel.bounding_box()['x']+panel.bounding_box()['width']-width) <= 1
-            assert panel.locator('[data-section]').all_text_contents() == ['Home','The Archive','People & Teams','History & Timeline','Upcoming Calendar','Awards & Recognition','Lock In Card Battle Game','Music','About']
+            assert panel.locator('[data-section]').all_text_contents() == ['Home','The Archive','People & Teams','History & Timeline','Upcoming Calendar','Awards & Recognition','Lock In Card Battle Game','Music','Editorial','About']
             assert page.locator('main').evaluate('node=>node.inert') is True
             page.keyboard.press('Shift+Tab')
             assert panel.locator('[data-section="about"]').evaluate('node=>node===document.activeElement')

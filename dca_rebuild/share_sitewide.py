@@ -33,7 +33,7 @@ DESCRIPTION = re.compile(
     r'<meta\b(?=[^>]*\bname\s*=\s*(["\'])description\1)[^>]*>', re.I,
 )
 CONTENT_ATTR = re.compile(r'\bcontent\s*=\s*(["\'])(.*?)\1', re.I | re.S)
-PRIVATE_PREFIXES = ("/admin", "/beta", "/account", "/newsletter", "/health")
+PRIVATE_PREFIXES = ("/admin", "/beta", "/account", "/newsletter", "/health", "/editorial-share")
 PRIVATE_PATHS = {"/submit/thank-you", "/awards/litefeet-awards/submit"}
 
 
