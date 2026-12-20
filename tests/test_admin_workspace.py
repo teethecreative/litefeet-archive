@@ -34,7 +34,9 @@ def test_admin_overview_reuses_existing_routes_and_pending_sources(website, data
     html = client.get("/admin").get_data(as_text=True)
     assert "Activity" in html and "LAST 30 DAYS" in html
     assert "Development" in html and "Analytics" in html
-    assert html.index("Beta feedback") < html.index("example-event") < html.index("Studio Event")
+    assert 'aria-label="Beta feedback: 1 pending"' in html
+    assert 'aria-label="Archive: 1 pending"' in html
+    assert 'aria-label="Events: 1 pending"' in html
     assert client.get("/admin/review-queue?section=events").status_code == 303
     assert client.get("/admin/analytics").status_code == 200
 
