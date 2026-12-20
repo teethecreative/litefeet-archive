@@ -13,9 +13,9 @@ PAGES = {
         "The LiteFeet Vault | LiteFeet Culture & History",
         "Discover the people, history and creativity of LiteFeet in a living cultural archive built to preserve the culture.",
     ),
-    "/awards/dancers-choice/2026": (
+    "/awards/dancers-choice/2026/voting": (
         "Dancer's Choice Awards 2026 | The LiteFeet Vault",
-        "Explore the 2026 Dancer's Choice Awards: nominations, official categories and community write-ins.",
+        "Explore the 2026 Dancer’s Choice Awards finalists, voting and community standings.",
     ),
     "/awards/dancers-choice/2023": (
         "Dancer's Choice Awards 2023 Archive | The LiteFeet Vault",
@@ -70,6 +70,7 @@ PAGES["/write-ins"] = (
     "Explore community-suggested categories for the 2026 Dancer's Choice Awards. Find a category, nominate someone and help build support for its inclusion.",
 )
 CANONICAL_ALIASES = {
+    "/awards/dancers-choice/2026": "/awards/dancers-choice/2026/voting",
     "/awards/dancers-choice/write-ins": "/write-ins",
 }
 
@@ -87,7 +88,7 @@ SITEMAP_PATHS = (
     "/write-ins",
     "/community",
     "/about",
-    "/awards/dancers-choice/2026",
+    "/awards/dancers-choice/2026/voting",
     "/awards/dancers-choice/2023",
     "/awards/litefeet-awards",
     "/awards/litefeet-awards/2023",
