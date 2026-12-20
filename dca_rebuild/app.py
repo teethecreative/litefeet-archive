@@ -57,7 +57,9 @@ def ledger_template_globals():
     if session.get("ledger_admin_authenticated"):
         if "dca_moderation_csrf" not in session:
             session["dca_moderation_csrf"] = secrets.token_urlsafe(32)
+    from dca_rebuild.email_verification import verification_enabled
     return {
+        "vault_email_verification_available": verification_enabled() and "dca_verify_email" in app.view_functions,
         "current_year": datetime.utcnow().year,
         "dca_moderation_csrf": session.get(
             "dca_moderation_csrf", ""
