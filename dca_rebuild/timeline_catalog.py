@@ -7,6 +7,8 @@ research chapters describe an era, not a claimed date of creation.
 from functools import lru_cache
 import re
 from calendar import month_name
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from dca_rebuild.archive_catalog import all_records, PAGE_SIZE, MAX_PAGE_SIZE
 from dca_rebuild.archive_history_guide import load_history_guide
@@ -131,7 +133,10 @@ def all_timeline_entries():
             detail=[], sources=sources, kind="record",
             **record_metadata(item),
             search=" ".join([item["title"], item.get("summary") or "",
-                             item.get("collection") or "", item.get("related_to") or ""]).casefold(),
+                             item.get("collection") or "", item.get("related_to") or "",
+                             item.get("presenter") or "",
+                             " ".join(value for label, value in (item.get("information") or [])
+                                      if label in ("Host", "Hosts") and value)]).casefold(),
         ))
     for index, milestone in enumerate(guide["timeline"]):
         year = _milestone_year(milestone["year"])
@@ -173,7 +178,53 @@ def all_timeline_entries():
     return tuple(entries)
 
 
-def timeline_browse(query="", collection="all", page=1, page_size=PAGE_SIZE, eras=()):
+def special_event_entries(session_factory=None, today=None):
+    """Include dated one-off public events without expanding recurring sessions."""
+    from dca_rebuild.upcoming_calendar import curated_events, event_slug, CATEGORY_NAMES
+    from dca_rebuild.models import VaultGatheringSubmission
+
+    today = today or datetime.now(ZoneInfo("America/New_York")).date()
+    candidates = []
+    for item in curated_events():
+        if item.get("category") in ("lab", "class") or item.get("recurrence_rule", "none") != "none":
+            continue
+        candidates.append(dict(title=item.get("title"), date=item.get("date"),
+            category=item.get("category"), host=item.get("host"),
+            summary=item.get("description"), key="curated"))
+    if session_factory is not None:
+        with session_factory() as db:
+            rows = db.query(VaultGatheringSubmission).filter(
+                VaultGatheringSubmission.status == "approved",
+                VaultGatheringSubmission.start_date <= today.isoformat()
+            ).all()
+            for row in rows:
+                if (row.recurrence_rule or "none") != "none" or row.gathering_type in ("lab", "class"):
+                    continue
+                candidates.append(dict(title=row.title, date=row.start_date,
+                    category=row.gathering_type, host=row.hosts, summary=row.description,
+                    key=str(row.id)))
+    entries = []
+    for item in candidates:
+        try:
+            day = date.fromisoformat(item["date"])
+        except (TypeError, ValueError):
+            continue
+        if day > today or not item["title"]:
+            continue
+        title, host = item["title"], item["host"] or "HOST NOT CONFIRMED"
+        slug = "special-event-" + day.isoformat() + "-" + event_slug(title) + "-" + item["key"]
+        href = "/calendar/events/" + day.isoformat() + "/" + event_slug(title)
+        entries.append(dict(slug=slug, title=title, collection="events",
+            date=day.isoformat(), date_label=day.strftime("%B %d, %Y"),
+            period=day.strftime("%B %d, %Y"), sort_year=day.year, sort_date=day.isoformat(),
+            href=href, summary=item["summary"] or "", detail=[], sources=[],
+            kind="record", meta_parts=(str(day.year), month_name[day.month], str(day.day), "EVENTS", host),
+            search=" ".join([title, host, item["summary"] or "", "events",
+                             CATEGORY_NAMES.get(item["category"], "Event"), day.isoformat()]).casefold()))
+    return entries
+
+
+def timeline_browse(query="", collection="all", page=1, page_size=PAGE_SIZE, eras=(), session_factory=None):
     query = re.sub(r"\s+", " ", (query or "").strip()).casefold()[:120]
     page = max(1, min(int(page), 10000))
     page_size = max(1, min(int(page_size), MAX_PAGE_SIZE))
@@ -185,6 +236,13 @@ def timeline_browse(query="", collection="all", page=1, page_size=PAGE_SIZE, era
         collection = "all"
     tokens = query.split()
     entries = list(all_timeline_entries())
+    seen_events = {(item.get("date"), item["title"].casefold()) for item in entries
+                   if item["collection"] == "events"}
+    for item in special_event_entries(session_factory):
+        identity = (item["date"], item["title"].casefold())
+        if identity not in seen_events:
+            entries.append(item)
+            seen_events.add(identity)
     for index, era in enumerate(eras or ()):
         year = int(era.get("start_year") or 0)
         span = str(year) if year else "PERIOD UNDATED"

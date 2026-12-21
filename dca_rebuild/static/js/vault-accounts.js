@@ -5,7 +5,6 @@
   const step = document.getElementById("vault-account-step");
   const feedback = document.getElementById("vault-account-feedback");
   if (!entry || !dialog || !step || !feedback) return;
-  const storageKey = "vault-onboarding-seen-v1";
   const paths = new Set(["/account", "/account/login", "/account/setup",
     "/account/reset", "/account/logout", "/awards/dancers-choice/verify-email"]);
   const wasVerified = entry.dataset.verified === "1";
@@ -27,8 +26,52 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", placeEntry);
   else placeEntry();
-  function show() { if (!dialog.open) dialog.showModal(); }
-  function close() { if (!busy && dialog.open) dialog.close(); }
+  const dismissKey = "vault-login-dismissed-v1";
+  let dismissed = false;
+  try { dismissed = sessionStorage.getItem(dismissKey) === "1"; } catch (_) {}
+  function reveal() {
+    const panel = document.getElementById("lfv-menu-panel");
+    const top = panel && panel.querySelector(".lfv-menu-top");
+    if (top && dialog.parentElement !== panel) top.after(dialog);
+    dialog.inert = false;
+    if (!dialog.open) dialog.show();
+  }
+  function show() {
+    const panel = document.getElementById("lfv-menu-panel");
+    if (panel && panel.hidden) {
+      const opener = document.querySelector(".lfv-menu-open");
+      if (opener) opener.click();
+    }
+    reveal();
+  }
+  function close() {
+    if (busy || !dialog.open) return;
+    dismissed = true;
+    try { sessionStorage.setItem(dismissKey, "1"); } catch (_) {}
+    dialog.close();
+  }
+  function bindMenu() {
+    const panel = document.getElementById("lfv-menu-panel");
+    if (!panel) return false;
+    placeEntry();
+    const observer = new MutationObserver(() => {
+      if (panel.hidden) {
+        if (dialog.open && dialog.parentElement === panel) dialog.close();
+      } else if (!wasVerified && !dismissed) reveal();
+    });
+    observer.observe(panel, {attributes:true, attributeFilter:["hidden"]});
+    if (!panel.hidden && !wasVerified && !dismissed) reveal();
+    return true;
+  }
+  function startMenuIntegration() {
+    if (bindMenu()) return;
+    const observer = new MutationObserver(() => {
+      if (bindMenu()) observer.disconnect();
+    });
+    observer.observe(document.body, {childList:true});
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startMenuIntegration);
+  else startMenuIntegration();
   function message(text) { feedback.textContent = text || ""; feedback.hidden = !text; }
   function timezone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; }
@@ -111,16 +154,12 @@
   }
   entry.addEventListener("click", () => wasVerified ? openAuth(entry.dataset.accountUrl) : show());
   dialog.querySelector(".vault-account-close").addEventListener("click", close);
-  dialog.addEventListener("click", e => { if (e.target === dialog || e.target.closest(".vault-account-later")) close(); });
+  dialog.addEventListener("click", e => { if (e.target.closest(".vault-account-later")) close(); });
   dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
   dialog.addEventListener("close", () => {
-    try { sessionStorage.setItem(storageKey, "1"); } catch (_) {}
     if (!finished && verified !== wasVerified) location.reload();
   });
-  if (!wasVerified) {
-    try { if (!sessionStorage.getItem(storageKey)) { sessionStorage.setItem(storageKey, "1"); show(); } }
-    catch (_) { show(); }
-  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && dialog.open && !document.getElementById("lfv-menu-panel")) close(); });
   dialog.addEventListener("submit", e => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
@@ -136,6 +175,8 @@
   dialog.addEventListener("click", e => {
     const link = e.target.closest("a[href]");
     if (!link) return;
+    const destination = local(link.href);
+    if (destination && destination.pathname === "/admin/login") { e.stopPropagation(); return; }
     e.preventDefault(); e.stopImmediatePropagation();
     const u = auth(link.href);
     if (u) openAuth(u.href); else close();
