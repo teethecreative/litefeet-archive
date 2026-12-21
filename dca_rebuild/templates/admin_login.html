@@ -59,7 +59,7 @@
         </h1>
 
         <p class="description">
-            Sign in to access The LiteFeet Vault administration.
+            Sign in with your admin username and password. No email code is required.
         </p>
 
         {% if error %}
@@ -69,6 +69,7 @@
         {% endif %}
 
         <form method="post" class="lf-admin-login-form">
+            <input type="hidden" name="csrf_token" value="{{ admin_login_csrf }}">
 
             <label>
                 <span>USERNAME</span>

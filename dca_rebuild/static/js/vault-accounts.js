@@ -136,6 +136,8 @@
   dialog.addEventListener("click", e => {
     const link = e.target.closest("a[href]");
     if (!link) return;
+    const destination = local(link.href);
+    if (destination && destination.pathname === "/admin/login") return;
     e.preventDefault(); e.stopImmediatePropagation();
     const u = auth(link.href);
     if (u) openAuth(u.href); else close();

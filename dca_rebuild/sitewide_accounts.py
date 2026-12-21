@@ -124,8 +124,23 @@ def install_sitewide_accounts(app, factory, private_hash):
         tables=[VaultPublicCredential.__table__, VaultAccountAttempt.__table__], checkfirst=True)
     dummy_hash = generate_password_hash(secrets.token_urlsafe(32))
 
+    @app.context_processor
+    def admin_login_token():
+        return {"admin_login_csrf": _csrf() if request.endpoint == "admin_login" else ""}
+
+    @app.before_request
+    def protect_admin_login():
+        if request.endpoint == "admin_login" and request.method == "POST":
+            _validate_csrf()
+            network = request.remote_addr or "unknown"
+            who = private_hash("vault-admin-login:" + network)
+            if not _rate_allowed(factory, private_hash, who):
+                abort(429, "Too many login attempts. Try again in 15 minutes.")
+
     @app.get("/account")
     def vault_account():
+        if session.get("ledger_admin_authenticated"):
+            return redirect(url_for("admin_dashboard"), code=303)
         if verified_nominator_hash():
             return render_template("vault_account.html", mode="account", csrf_token=_csrf(), next_path="/")
         return redirect(url_for("vault_account_login"), code=303)
@@ -236,7 +251,7 @@ def install_sitewide_accounts(app, factory, private_hash):
 
     @app.after_request
     def vault_account_prompt(response):
-        if request.path.startswith("/account") or request.path == "/awards/dancers-choice/verify-email":
+        if request.path.startswith("/account") or request.path in ("/admin/login", "/awards/dancers-choice/verify-email"):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Robots-Tag"] = "noindex, nofollow"
             return response
