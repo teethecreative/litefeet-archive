@@ -120,13 +120,13 @@ def test_email_first_history_and_return_to_grid(website, database):
     token = identify(client, ' PERSON@example.com ')
     grid = client.get(PATH)
     assert grid.data.count(b'data-category-id=') == 25
-    assert b'WRITE-IN CATEGORIES' in grid.data
+    assert b'Browse All Write-In Categories' in grid.data
     assert b'person@example.com' not in grid.data
     assert 'no-store' in grid.headers['Cache-Control']
     result = client.post(PATH, data=dict(csrf_token=token, category_id=1, name='Dancer One', reason='Attended LiteFeet sessions this season.', team='Crew'), follow_redirects=True)
-    assert b'Nomination received.' in result.data
+    assert b'Nomination submitted!' in result.data
     category_page = client.get(PATH + '?category=1')
-    assert b'Already nominated / cooldown active' in category_page.data
+    assert b'24-hour cooldown' in category_page.data
     assert b'Dancer One' in category_page.data  # pending suggestions appear immediately
     assert b'NOMINEE STANDINGS' in result.data
     assert b'Your nomination summary' not in result.data
@@ -164,7 +164,7 @@ def test_email_first_history_and_return_to_grid(website, database):
                    for row in db.query(DCANominationSubmission).all())
     # Returning with the same normalized email retrieves history on a new browser.
     other = website.test_client(); identify(other)
-    assert b'Already nominated / cooldown active' in other.get(PATH + '?category=1').data
+    assert b'24-hour cooldown' in other.get(PATH + '?category=1').data
     with client.session_transaction() as sess:
         assert 'person@example.com' not in repr(dict(sess))
 
@@ -175,7 +175,7 @@ def test_validation_gates_and_skips(website, monkeypatch):
     assert client.post(PATH, data=dict(csrf_token=token, category_id=1, name='!')).status_code == 400
     response = client.post(PATH, data=dict(csrf_token=token, category_id=1, action='skip'), follow_redirects=True)
     assert response.status_code == 200
-    assert b'Nominate for the 2026 Awards' in response.data
+    assert b'Choose a Category' in response.data
     assert b'Your nomination activity' not in response.data
     with client.session_transaction() as sess:
         assert 1 in sess['lf9e_skipped']
@@ -273,8 +273,8 @@ def test_category_names_then_suggestions_and_private_details(website, database):
     assert 'data-category-id="1"' in grid
     assert '<summary>' in grid
     assert 'Category 1' in grid
-    assert 'AVAILABLE NOW' in grid
-    assert 'lfv5-category-panel' in grid
+    assert 'Available to nominate' in grid
+    assert 'data-dca-open-category' in grid
     client.post(PATH, data=dict(csrf_token=token, category_id=1, name='Suggested Dancer',
                 team='Original Crew', location='Harlem', instagram='dancer.one',
                 reason='A thoughtful nomination.'))
@@ -283,19 +283,19 @@ def test_category_names_then_suggestions_and_private_details(website, database):
     category = visitor.get(PATH + '?category=1').get_data(as_text=True)
     assert 'Suggested Dancer' in category
     assert 'approved' not in category.lower()
-    assert 'name="name"' not in category  # form comes after the Nominate action
+    assert 'Nominate in this category' in category
     with database[1]() as db:
         nominee = db.query(DCANominee).one()
         nominee_id = nominee.id
         assert nominee.moderation_status == 'pending'
         private_hash = db.query(DCANominationSubmission).one().submitter_hash
-    details = visitor.get(PATH + f'?category=1&suggestion={nominee_id}').get_data(as_text=True)
+    details = visitor.get(PATH + f'?view=results&category=1&suggestion={nominee_id}').get_data(as_text=True)
     for value in ['Original Crew', 'Harlem', '@dancer.one', 'A thoughtful nomination.']:
         assert value in details
     assert 'person@example.com' not in details and 'another@example.com' not in details
     assert private_hash not in details
-    form = visitor.get(PATH + f'?category=1&suggestion={nominee_id}&nominate=1').get_data(as_text=True)
-    assert 'value="Suggested Dancer"' in form
+    form = visitor.get(PATH + '?category=1').get_data(as_text=True)
+    assert 'data-dca-select-nominee="Suggested Dancer"' in form
     assert visitor.get(PATH + f'?category=2&suggestion={nominee_id}').status_code == 404
     assert visitor.get(PATH + '?category=1&suggestion=99999').status_code == 404
     assert visitor.get(PATH + '?category=99999').status_code == 404
@@ -385,17 +385,17 @@ def test_introduction_lists_process_and_categories_before_email(website):
     html = response.get_data(as_text=True)
     assert html.index('id="intro-title"') < html.index('id="lf9e-intro-categories"') < html.index('id="lf9e-email-start"')
     assert 'Category 25' in html
-    assert 'WRITE-IN CATEGORIES' in html
+    assert 'Browse All Write-In Categories' in html
     # Community write-ins have their own searchable page rather than appearing in the Top 25 preview.
     assert 'Category 26' not in html and 'Category 27' not in html
-    assert 'Submit one nomination per category every rolling 24 hours.' in html
-    assert 'become the finalists' in html
+    assert 'five eligible nominees' in html
+    assert 'advance to voting' in html
     assert 'Your previous nominations' not in html
     with client.session_transaction() as sess:
         token = sess['lf9e_nomination_csrf']
     assert client.post(PATH, data=dict(csrf_token=token, category_id=1, name='Dancer One', reason='Active at LiteFeet sessions this season.')).status_code == 400
     identify(client)
-    assert b'Nominate for the 2026 Awards' in client.get(PATH).data
+    assert b'Choose a Category' in client.get(PATH).data
 
 
 def test_category_grid_has_clear_invitation_without_activity_dashboard(website):
@@ -404,11 +404,11 @@ def test_category_grid_has_clear_invitation_without_activity_dashboard(website):
     response = client.get(PATH)
     html = response.get_data(as_text=True)
     assert response.status_code == 200
-    assert '<h1 class="lf9e-nomination-heading">Nominate for the 2026 Awards</h1>' in html
-    assert 'Nominations are open for suggestions.' in html
-    assert 'Suggest a new entry or support an existing nominee.' in html
-    assert 'the top five eligible nominees in each category advance to the final vote.' in html
-    assert 'You can submit one nomination per category every rolling 24 hours.' in html
+    assert '<h1 class="lf9e-nomination-heading">Choose a Category</h1>' in html
+    assert 'Select a category to nominate' in html
+    assert 'nominate an existing name or add someone or something new' in html
+    assert 'DCA deadlines' in html
+    assert 'One nomination per category every rolling 24 hours.' in html
     assert 'Your cooldown is shown on each category before you open it.' not in html
     assert 'Your nomination activity' not in html
     assert 'lf9e-summary-stats' not in html
@@ -416,7 +416,7 @@ def test_category_grid_has_clear_invitation_without_activity_dashboard(website):
     assert 'SKIPPED THIS VISIT' not in html
     assert 'id="official-title"' in html
     assert html.count('data-category-id=') == 25
-    assert 'WRITE-IN CATEGORIES' in html
+    assert 'Browse All Write-In Categories' in html
 
 def test_qualification_reason_required_and_missing_list(website, database):
     from dca_rebuild.models import DCANominee, DCANominationSubmission
@@ -436,7 +436,7 @@ def test_qualification_reason_required_and_missing_list(website, database):
     page = anonymous.get('/awards/dancers-choice/nomination-reasons')
     assert page.status_code == 200
     assert b'November 2025' in page.data
-    assert b'Nominees needing qualification details' in page.data
+    assert b'Nominees Needing a Reason' in page.data
 
 
 def test_old_nominee_can_receive_moderated_reason_without_nomination(website, database):
@@ -456,6 +456,12 @@ def test_old_nominee_can_receive_moderated_reason_without_nomination(website, da
     assert b'Historical Nominee' in page.data
     with client.session_transaction() as session:
         token = session['lf9e_nomination_csrf']
+    anonymous = client.post('/awards/dancers-choice/nomination-reasons', data=dict(
+        csrf_token=token, nominee_id=nominee_id, reason='Attended recorded LiteFeet events during 2026.'))
+    assert anonymous.status_code == 303
+    with factory() as db:
+        assert db.query(NomineeQualificationReason9E).count() == 0
+    identify(client, 'test@example.com')
     result = client.post('/awards/dancers-choice/nomination-reasons', data=dict(
         csrf_token=token, nominee_id=nominee_id, email='test@example.com',
         reason='Attended recorded LiteFeet events during 2026.'))
@@ -476,7 +482,7 @@ def test_all_existing_writein_categories_show_support_actions(website):
     client = website.test_client()
     html = client.get('/write-ins').get_data(as_text=True)
     assert html.count('View nominees &amp; nominate') >= 2
-    assert 'OPEN FOR NOMINATIONS' in html
+    assert 'Write-In Qualifications' in html
     assert 'lfv-writeins-grid' in html
 
 
@@ -527,7 +533,7 @@ def test_category_grid_does_not_prompt_for_email_to_show_cooldown(website):
     grid = client.get(PATH).get_data(as_text=True)
     assert grid.count('data-category-id=') == 25
     assert 'IDENTIFY TO SEE COOLDOWN' not in grid.upper()
-    assert 'AVAILABLE NOW' in grid
+    assert 'Available to nominate' in grid
 
     standings = website.test_client().get(PATH + '?view=results').get_data(as_text=True)
     assert 'IDENTIFY TO SEE COOLDOWN' not in standings.upper()
@@ -585,8 +591,8 @@ def test_done_from_grid_clears_email_and_keeps_nomination_cooldown(website, data
     with database[1]() as db:
         assert db.query(DCANominationSubmission).count() == 1
     grid = client.get(PATH).get_data(as_text=True)
-    assert 'DONE / VIEW NOMINEE STANDINGS' in grid
-    assert 'name="action" value="done"' in grid
+    assert 'View standings' in grid
+    assert 'name="action" value="done"' in client.get(PATH + '?view=results').get_data(as_text=True)
     bad_token = client.post(PATH, data={
         'csrf_token': 'invalid', 'action': 'done', 'next': 'standings'
     })
@@ -613,13 +619,13 @@ def test_done_from_grid_clears_email_and_keeps_nomination_cooldown(website, data
 
     # Same email still has the same rolling 24-hour category cooldown.
     identify(client, 'first@example.com')
-    assert 'Already nominated / cooldown active' in client.get(
+    assert '24-hour cooldown' in client.get(
         PATH + '?category=1').get_data(as_text=True)
     client.post(PATH, data={'csrf_token': token, 'action': 'done'})
     # Different email gets its own independent category availability.
     identify(client, 'second@example.com')
     grid = client.get(PATH).get_data(as_text=True)
-    assert 'AVAILABLE NOW' in grid
+    assert 'Available to nominate' in grid
 
 
 def test_done_on_standings_returns_to_email_entry(website):
@@ -650,13 +656,13 @@ def test_standings_match_nomination_category_cards_without_changing_nomination_g
     assert 'lf9e-standings lf9e-standings-grid' in body
     assert body.count('class="lf9e-standings-category lf9e-grid-card lfv5-category-disclosure"') == 27
     assert 'id="standings-writeins-heading">Write-in categories' in body
-    assert 'NOMINEE STANDINGS' in body and '>Nominate</a>' in body
+    assert 'NOMINEE STANDINGS' in body and 'VIEW CATEGORY' in body
 
     # The original nomination flow and its three-column card presentation remain intact.
     identify(client)
     nomination = client.get("/awards/dancers-choice/nominations").get_data(as_text=True)
     assert 'class="lf9e-category-grid"' in nomination
-    assert 'class="lf9e-grid-card lfv5-category-disclosure"' in nomination
+    assert 'class="lfv-dca-grid-card"' in nomination
     assert 'lf9e-standings-surface' not in nomination
 
 

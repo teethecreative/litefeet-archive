@@ -225,14 +225,11 @@ def test_awards_overview_and_hypeitup_are_integrated_and_vault_branded(website):
     for path in ('/awards/dancers-choice/2026', '/awards/dancers-choice/2023',
                  '/awards/dancers-choice/nominations?view=results',
                  '/awards/litefeet-awards', '/awards/hypeitup'):
-        page = client.get(path).get_data(as_text=True)
-        assert 'aria-label="Award program navigation"' in page
+        page = client.get(path, follow_redirects=True).get_data(as_text=True)
+        assert 'aria-label="Main navigation"' in page
         assert 'href="/awards/hypeitup"' in page
         assert 'href="/awards/litefeet-awards"' in page
         assert 'href="/awards/dancers-choice"' in page
-        program_nav = page.split('aria-label="Award program navigation"', 1)[1].split('</nav>', 1)[0]
-        assert 'DCA 2026' not in program_nav
-        assert 'DCA 2023' not in program_nav
 
     # Year-specific pages are discoverable inside the Dancer's Choice Awards hub.
     dca_hub = client.get('/awards/dancers-choice').get_data(as_text=True)

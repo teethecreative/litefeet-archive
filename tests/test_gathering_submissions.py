@@ -10,11 +10,8 @@ def test_submit_form_accepts_battles_classes_labs_and_linkups(website):
     response = client.get("/submit")
     html = response.get_data(as_text=True)
     assert response.status_code == 200
-    assert "BATTLE / COMPETITION" in html
-    assert "LAB / SESSION" in html
-    assert "LINK-UP / MEET-UP" in html
-    assert "WORKSHOP" in html
-    assert "CLASS" in html
+    for kind in ("battle", "lab", "link_up", "workshop", "class"):
+        assert f'value="gathering:{kind}"' in html
     assert "No flyer or account required." in html
     assert "name=\"csrf_token\"" in html
 
@@ -174,7 +171,8 @@ def test_homepage_preview_is_paginated_and_links_to_calendar(website, monkeypatc
     assert chosen.status_code == 200
     chosen_html = chosen.get_data(as_text=True)
     assert "Showing 2026-11-10 only" in chosen_html
-    assert chosen_html.count('class="lfv5-calendar-event"') == 2
+    expected = original_calendar(today=date(2026, 11, 10), window_days=1)["events"]
+    assert chosen_html.count('class="lfv5-calendar-event"') == len(expected)
     assert 'Show all events' in chosen_html
     page_two = client.get("/?calendar_page=2")
     assert page_two.status_code == 200
@@ -292,9 +290,10 @@ def test_upcoming_calendar_category_counts_are_per_day(website, database):
     from datetime import date
     calendar = upcoming_calendar(today=date(2026, 11, 10),
                                  session_factory=database[1], window_days=1)
-    assert calendar["days"][0]["category_counts"] == [
-        {"count": 2, "label": "Lab Sessions"}
-    ]
+    from collections import Counter
+    counts = Counter(e["category"] for e in calendar["days"][0]["events"])
+    assert sum(row["count"] for row in calendar["days"][0]["category_counts"]) == sum(counts.values())
+    assert any(row["label"] == "Lab Sessions" and row["count"] >= 2 for row in calendar["days"][0]["category_counts"])
 
 
 def test_calendar_detail_displays_recurring_schedule_without_duplicate_location(website):

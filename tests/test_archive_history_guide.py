@@ -36,7 +36,7 @@ def test_all_research_chapters_and_milestones_are_in_timeline(website):
     events = [entry for entry in entries if entry["kind"] == "record"]
     assert len(chapters) == 11
     assert len(milestones) >= 10
-    assert len(events) == len(all_records())
+    assert {e["slug"] for e in events} == {r["slug"] for r in all_records() if r["collection"] != "music"} | {"litefeet-awards-2026"}
     assert all(chapter["detail"] and chapter["sources"] for chapter in chapters)
     client = website.test_client()
     history = client.get("/archive/api/records?timeline=1&collection=history&q=harlem+shake").get_json()

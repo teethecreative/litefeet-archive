@@ -176,7 +176,10 @@ def test_admin_overview_date_scope_and_simple_workspaces(website, database):
     assert "Review Queue" not in html
     assert "Workspace" in html
     assert "lfv-admin-overview__tools" in html
-    assert (now-timedelta(days=2)).strftime("%m-%d-%Y") in html
+    from zoneinfo import ZoneInfo
+    from datetime import timezone
+    expected_day = (now-timedelta(days=2)).replace(tzinfo=timezone.utc).astimezone(ZoneInfo("America/New_York"))
+    assert expected_day.strftime("%m-%d-%Y") in html
     assert client.get("/admin?page=0").status_code == 400
 
 

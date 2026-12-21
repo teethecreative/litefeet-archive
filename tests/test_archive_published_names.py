@@ -34,11 +34,12 @@ def test_public_search_and_profile_pages_without_private_claims(website):
     names = client.get("/archive/api/records?collection=people&q=Matt+Live").get_json()
     assert names["total"] >= 1
     assert any(r["title"] == "Matt Live" for r in names["records"])
-    profile = client.get("/archive/records/legacy-mattlive")
+    profile = client.get("/archive/records/legacy-mattlive", follow_redirects=True)
     assert profile.status_code == 200
     html = profile.get_data(as_text=True)
-    assert "Recovered historical name" in html
-    assert "Biographical details and affiliations have not been verified." in html
+    assert "This profile has not been claimed yet" in html
+    record = find_record("legacy-mattlive")
+    assert "Biographical details and affiliations have not been verified." in record["description"]
     assert "This is a ghost profile" not in html
     assert "Community verification" not in html
 

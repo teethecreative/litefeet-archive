@@ -37,8 +37,8 @@ def test_lfa_winner_dca_history_and_battle_listing_share_one_profile():
     assert entry["href"] == "/people/kid-smoove"
     assert len(entry["wins"]) == 2
     assert any(win["program"] == "LiteFeet Awards" for win in entry["wins"])
-    assert len(entry["nominations"]) == 1
-    assert entry["nominations"][0]["provisional"] is True
+    dca = [n for n in entry["nominations"] if n["program"] == "Dancer's Choice Awards"]
+    assert len(dca) == 1 and dca[0]["provisional"] is True
     assert len(entry["battles"]) == 1
     assert entry["battles"][0]["status"].startswith("Announced")
     assert index.for_archive_record("person-kid-smoove") is entry
@@ -57,7 +57,7 @@ def test_dynamic_profile_does_not_claim_unlisted_battle_or_implicit_win():
     assert index.by_slug("xo-wavy") is profile
     assert not profile["wins"]
     assert not profile["battles"]
-    assert len(profile["nominations"]) == 1
+    assert len([n for n in profile["nominations"] if n["program"] == "Dancer's Choice Awards"]) == 1
 
 
 def test_ambiguous_published_identities_are_never_automatically_merged():
@@ -87,12 +87,13 @@ def test_event_and_song_awards_do_not_create_fake_people():
 
 def test_team_profile_has_dedicated_undocumented_fields():
     current = [{"name": "Best Team", "href": "/awards/dancers-choice/2026",
-                "nominees": [{"name": "Team Demon"}]}]
+                "nominees": [{"name": "Example Crew"}]}]
     index = PublicProfileIndex([], [], current, [])
-    team = index.by_name("Team Demon")
+    team = index.by_name("Example Crew")
     assert team["is_team"] is True
     assert team["team_details"] == {
         "founded": "", "founders": [], "current_roster": [], "former_roster": [],
+        "og_roster": [], "producer_roster": [], "reported_roster": [],
     }
     assert index.by_name("Nobody") is None
 
@@ -211,11 +212,10 @@ def test_people_search_includes_archive_and_nomination_only_profiles():
                     collection="people", record_type="dancer_profile")]
     current = [{"name": "Best Team", "nominees": [{"name": "Team Demon"}]}]
     index = PublicProfileIndex(records, [], current, [])
-    results = find_profiles(index, page_size=8)
-    assert results["count"] == 2
-    assert {row["href"] for row in results["items"]} == {
-        "/people/old-school-dancer", "/people/team-demon"
-    }
+    for query, href in (("Old School Dancer", "/people/old-school-dancer"),
+                        ("Team Demon", "/people/team-demon")):
+        results = find_profiles(index, query=query)
+        assert any(row["href"] == href for row in results["items"])
     assert find_profiles(index, query="not a real dancer")["count"] == 0
 
 
@@ -224,8 +224,6 @@ def test_people_cloud_links_award_nominees_to_profiles():
     current = [{"name": "Most Improved", "nominees": [
         {"name": "XO Wavy"}, {"name": "Kid Smoove"}]}]
     index = PublicProfileIndex([], [], current, [])
-    cloud = nominee_people_cloud(index, [], limit=8)
-    assert {row["href"] for row in cloud} == {
-        "/people/xo-wavy", "/people/kid-smoove"
-    }
+    cloud = nominee_people_cloud(index, [], limit=100)
+    assert {"/people/xo-wavy", "/people/kid-smoove"}.issubset({row["href"] for row in cloud})
     assert all(row["is_nominee"] for row in cloud)

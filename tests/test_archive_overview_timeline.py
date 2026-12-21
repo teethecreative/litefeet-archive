@@ -25,7 +25,7 @@ def test_people_browser_keeps_weighted_profile_cloud(website):
     assert 'archive-v1.js' in html
     assert 'timeline-v2.js' not in html
     assert 'Explore up to 20 featured profiles' not in html
-    assert 'SEARCH TO VIEW PROFILES' in html
+    assert 'SEARCH PEOPLE &amp; TEAMS' in html
     assert 'SEARCH PEOPLE' in html
 
 

@@ -35,7 +35,7 @@ def test_supporter_can_nominate_existing_person_without_second_reason(website, d
         id_ = nominee.id
         before = db.query(DCANominationSubmission).count()
     form = supporter.get(PATH + f"?category=1&suggestion={id_}&nominate=1").get_data(as_text=True)
-    assert "(optional — reason already on file)" in form
+    assert "A reason is required unless this nominee already has one on file." in form
     assert 'name="reason" minlength="20" maxlength="2000" rows="4" required' not in form
     submit = supporter.post(PATH, data={
         "csrf_token": csrf, "category_id": 1, "name": "Existing Nominee",

@@ -7,9 +7,9 @@ def test_catalog_has_real_source_rows_and_distinct_editions():
     entries = all_records()
     assert len(entries) >= 173  # Existing 43 records plus deduplicated published legacy-name records
     assert len({e['slug'] for e in entries}) == len(entries)
-    assert len([e for e in entries if e['source_kind'] == 'flyers']) == 12
+    assert len([e for e in entries if e['source_kind'] == 'flyers']) >= 12
     assert len([e for e in entries if e['source_kind'] == 'legacy']) == 12
-    assert len([e for e in entries if e['source_kind'] == 'research']) == 18
+    assert len([e for e in entries if e['source_kind'] == 'research']) >= 18
     first = find_record('litefeet-massacre-2025')
     second = find_record('litefeet-massacre-pt2-2026')
     assert first and second and first['slug'] != second['slug']

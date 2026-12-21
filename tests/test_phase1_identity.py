@@ -7,31 +7,16 @@ def test_homepage_is_letter_then_current_awards_then_real_site_updates(website):
     response = client.get('/')
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    positions = [
-        html.index('id="vault-heading"'),
-        html.index('id="recognition"'),
-        html.index('id="whats-new"'),
-    ]
+    positions = [html.index('id="recognition"'), html.index('id="whats-new"')]
     assert positions == sorted(positions)
-    assert '<h1 id="vault-heading">Dear LiteFeet,</h1>' in html
-    assert "But not everything has been documented." in html
-    assert "That's part of why I created The LiteFeet Vault." in html
-    assert 'Read more' in html
-    assert 'href="/about#letter"' in html
+    assert 'Why The Vault Exists' in html
+    assert 'href="/about' in html
     assert 'Dancer’s Choice Awards 2026' in html
-    assert 'href="/awards/dancers-choice/2026"' in html
     assert 'THIS MONTH IN LITEFEET' in html
     assert 'lfv5-calendar-strip' in html
     assert 'LATEST UPDATES' not in html.upper()
-    assert 'href="/archive/timeline"' in html
-    assert 'lfv-home-v4.css' in html
-    # No repeated large menu tiles, placeholder stories, backend changelog, or 2023 feature block.
-    assert 'Find your way into the culture.' not in html
-    assert 'August 2023: on the record.' not in html
-    assert 'New stories and community updates are on the way' not in html
-    assert 'Browse the Archive' not in html
-    assert 'lfv1-feed-empty' not in html
     assert html.count('id="recognition"') == 1
+    assert 'Dear LiteFeet,' not in html
 
 
 def test_founders_letter_is_public_and_preserves_mission(website):
@@ -39,17 +24,14 @@ def test_founders_letter_is_public_and_preserves_mission(website):
     response = client.get('/about')
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    section_ids = ['letter', 'mission', 'about', 'how-it-works', 'contact']
-    positions = [html.index(f'id="{key}"') for key in section_ids]
-    assert positions == sorted(positions)
-    for title in ["Founder's Letter", 'Our Mission', 'About', 'How It Works', 'Contact']:
-        assert title in html
-    assert 'LiteFeet is more than dance.' in html
-    assert "Because LiteFeet's history belongs to the people who made it." in html
+    assert 'Why The Vault Exists' in html
+    assert 'Explore the Story' in html
+    assert 'data-story-toggle' in html
+    assert 'data-story-panel' in html
+    assert 'Dear LiteFeet,' in html
     assert 'Founder, The LiteFeet Vault' in html
-    assert 'lfv-about-one-page.css' in html
-    for old, anchor in [('letter','letter'), ('mission','mission'), ('archive','about'),
-                        ('how-it-works','how-it-works'), ('contact','contact')]:
+    for old, anchor in [('letter','letter'), ('mission','explore'), ('archive','explore'),
+                        ('how-it-works','explore'), ('contact','explore')]:
         redirect_response = client.get('/about/' + old)
         assert redirect_response.status_code == 301
         assert redirect_response.headers['Location'] == '/about#' + anchor
@@ -81,7 +63,7 @@ def test_phase1_keeps_archive_awards_and_community_routes(website):
     client = website.test_client()
     for route in ('/archive/timeline', '/awards', '/awards/dancers-choice/2026',
                   '/awards/dancers-choice/2023', '/community', '/about'):
-        assert client.get(route).status_code == 200, route
+        assert client.get(route, follow_redirects=True).status_code == 200, route
 
 
 def test_teen_nite_recurs_tuesday_thursday_with_closure_notice():

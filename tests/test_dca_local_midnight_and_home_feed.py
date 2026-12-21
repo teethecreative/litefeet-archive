@@ -110,8 +110,8 @@ def test_homepage_latest_six_include_real_write_in_submissions(website, database
         ("Category 1", "Top Performer"),
     ]
     html = website.test_client().get("/").get_data(as_text=True)
-    assert "Latest Nominations" in html
-    assert "Write In Performer" in html
-    assert "Top Performer" in html
+    assert "Latest Nominations" not in html
+    assert "Write In Performer" not in html
+    assert "Top Performer" not in html
     assert "write-in-supporter" not in html
     assert "top-supporter" not in html
