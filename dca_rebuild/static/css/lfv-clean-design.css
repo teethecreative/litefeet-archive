@@ -1,0 +1,61 @@
+/* Shared public design. Gold is reserved for small accents and rules. */
+:root {
+  --lfv-navy:#0a2c5f; --lfv-gold:#c4a125; --lfv-bg:#e5e9f1;
+  --lfv-surface:#fafafa; --lfv-surface-muted:#f2f4f8;
+  --lfv-ink:#101d30; --lfv-muted:#465267; --lfv-line:#c8d0db;
+  --lfv-radius:8px;
+}
+html.lfv-root, html.lfv-sitewide {
+  --lfv-navy:#0a2c5f; --lfv-gold:#c4a125; --lfv-bg:#e5e9f1;
+  --lfv-surface:#fafafa; --lfv-surface-muted:#f2f4f8;
+  --lfv-ink:#101d30; --lfv-muted:#465267; --lfv-line:#c8d0db; --lfv-radius:8px;
+}
+html[data-theme="dark"], html.dark, body.dark,
+html[data-theme="dark"].lfv-root, html[data-theme="dark"].lfv-sitewide {
+  --lfv-bg:#0b1422; --lfv-surface:#15233a; --lfv-surface-muted:#1b2a43;
+  --lfv-ink:#f4f7fc; --lfv-muted:#c0cbdb; --lfv-line:#3a4b65;
+}
+html.lfv-sitewide body {background:var(--lfv-bg);color:var(--lfv-ink)}
+/* Keep the site's navigation and section layouts intact while refining shared surfaces. */
+html.lfv-sitewide :is(.card,.panel,.form-card,.table-card,.archive-card,.event-card,.person-card,.team-card,.stat-card,.info-card) {
+  background:var(--lfv-surface)!important;border:1px solid var(--lfv-line)!important;
+  border-radius:var(--lfv-radius)!important;box-shadow:none!important;
+}
+html.lfv-sitewide :is(.vault-section-page,.lfv3-hub,.lf9e) :is(h1,h2,h3,h4) {
+  text-transform:none;letter-spacing:-.025em;
+}
+html.lfv-sitewide :is(.lfv3-eyebrow,.vault-kicker,.eyebrow) {letter-spacing:.09em}
+html.lfv-sitewide.lfv-sitewide.lfv-sitewide :is(.lfv-primary-cta,.lfv3-button-gold,.lfv-shell-nominations,.lf9e-primary,
+  .btn-primary,.button-primary,.button.primary,.submit,.ledger-button,.lf9e-standings-action,
+  .lfwr-button,.dca23-contribution-link,.lfv-archive-form-submit,.lf9e-nominate-link,
+  .lfv-calendar-submit,.lfv5-calendar-submit,
+  .lfv-share-entry button,.ledger-newsletter-form button,.lfv-unified-search button) {
+  background:#0a2c5f!important;color:#fff!important;border:1px solid #0a2c5f!important;
+  border-radius:var(--lfv-radius)!important;box-shadow:none!important;
+}
+html.lfv-sitewide.lfv-sitewide.lfv-sitewide :is(.lfv-primary-cta,.lfv3-button-gold,.lfv-shell-nominations,.lf9e-primary,
+  .btn-primary,.button-primary,.button.primary,.submit,.ledger-button,.lf9e-standings-action,
+  .lfwr-button,.dca23-contribution-link,.lfv-archive-form-submit,.lf9e-nominate-link,
+  .lfv-calendar-submit,.lfv5-calendar-submit,
+  .lfv-share-entry button,.ledger-newsletter-form button,.lfv-unified-search button):hover {
+  background:#163f75!important;color:#fff!important;border-color:#163f75!important;
+}
+html.lfv-sitewide .lfv-share-dialog .lfv-share-actions button:first-child {
+  background:#0a2c5f!important;color:#fff!important;border-color:#0a2c5f!important;
+}
+html.lfv-sitewide .lfv-share-dialog .lfv-share-formats button[aria-pressed="true"] {
+  background:#0a2c5f!important;color:#fff!important;
+}
+html.lfv-sitewide.lfv-sitewide.lfv-sitewide :is(button[type="submit"],input[type="submit"]):not([disabled]):not([aria-pressed="true"]) {
+  background:#0a2c5f!important;color:#fff!important;border:1px solid #0a2c5f!important;
+  border-radius:var(--lfv-radius)!important;box-shadow:none!important;
+}
+html.lfv-sitewide :is(button,a,input,select,textarea,summary):focus-visible {
+  outline:2px solid #527bb4;outline-offset:3px;
+}
+
+/* Header actions remain legible against the navy navigation. */
+html.lfv-sitewide.lfv-sitewide.lfv-sitewide .lfv-shell .lfv-shell-nominations,
+html.lfv-sitewide.lfv-sitewide.lfv-sitewide .lfv-shell .lfv-shell-nominations:hover {
+  background:transparent!important;color:#fff!important;border:1px solid var(--lfv-gold)!important;
+}

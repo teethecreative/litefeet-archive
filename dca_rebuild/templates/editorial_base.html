@@ -2,4 +2,5 @@
 <title>{% block title %}Editorial | The LiteFeet Vault{% endblock %}</title>
 {% block meta_description %}{% endblock %}
 {% include "_vault_styles.html" %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-clean-design.css') }}">
 </head><body>{% include "_navigation.html" %}<main class="vault-section-page" style="max-width:{% block main_width %}960px{% endblock %};margin:auto;padding:24px">{% block content %}{% endblock %}</main>{% include "_footer.html" %}</body></html>
