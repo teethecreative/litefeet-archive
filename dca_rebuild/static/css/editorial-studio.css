@@ -58,3 +58,39 @@ html.lfv-root .ed-public h2,html.lfv-sitewide .ed-public h2 {font-size:clamp(1.5
   .ed-filters {align-items:stretch}
   .ed-filters button {width:100%}
 }
+
+/* The general DCA stylesheet gives every header and section a gold frame.
+   Editorial follows the open headings used by Timeline and Awards. */
+html body .vault-section-page .ed-public,
+html body .vault-section-page .ed-public :is(section, header) {
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  color:var(--ed-ink)!important;
+  margin:0!important;
+}
+html body .vault-section-page .ed-public :is(section, header)::before,
+html body .vault-section-page .ed-public :is(section, header)::after {
+  content:none!important;
+  display:none!important;
+}
+html body .vault-section-page .ed-public {padding:0!important;overflow:visible}
+html body .vault-section-page .ed-public .ed-masthead {
+  position:static!important;overflow:visible!important;
+  border-top:3px solid var(--ed-gold)!important;
+  border-bottom:3px solid var(--ed-gold)!important;
+  padding:24px 0!important;
+}
+html body .vault-section-page .ed-public :is(.ed-feature-section,.ed-latest-section) {padding:0!important}
+html body .vault-section-page .ed-public .ed-masthead h1 {
+  color:var(--ed-ink)!important;font-size:clamp(2.3rem,4.4vw,4rem)!important;
+  line-height:1.08!important;letter-spacing:-.035em!important;text-transform:none!important;
+}
+html body .vault-section-page .ed-public .ed-masthead .ed-deck {
+  color:var(--ed-muted)!important;margin:0!important;
+}
+html body .vault-section-page .ed-public .ed-masthead .ed-text-action {
+  background:transparent!important;color:var(--ed-ink)!important;border:0!important;
+  padding:0!important;margin-top:14px!important;display:inline-flex;gap:10px;
+}
