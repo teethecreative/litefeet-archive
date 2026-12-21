@@ -106,6 +106,9 @@ def _exempt(path, endpoint):
     # are independent of public participation.
     if path.startswith(("/admin/", "/hosts/", "/account/", "/social/", "/analytics/", "/static/")):
         return True
+    if path.startswith("/editorial-share/") and path.endswith("/comment"):
+        # The private preview token and form CSRF protect reviewer feedback.
+        return True
     return path in {"/admin", "/privacy/analytics", "/beta/enter", "/beta/exit",
                     "/awards/dancers-choice/verify-email"} or endpoint == "dca_round1_check_email"
 
