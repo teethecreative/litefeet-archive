@@ -1,0 +1,19 @@
+{% extends "editorial_base.html" %}
+{% block title %}Editorial Studio | The LiteFeet Vault{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/editorial-studio.css') }}">
+<div class="ed-studio">
+<header><p class="ed-kicker">ADMIN / EDITORIAL</p><h1>Editorial Studio</h1>
+<div class="ed-studio-actions"><a class="button primary" href="{{ url_for('vault_writeup_edit') }}">Create article</a><a href="{{ url_for('vault_timeline_editorial') }}">View public editorial</a>{% if role=='owner' %}<a href="{{ url_for('editorial_roles') }}">Manage team</a><a href="{{ url_for('editorial_comment_moderation') }}">Moderate comments</a>{% endif %}</div></header>
+<section class="ed-studio-panels" aria-label="Editorial overview">
+<div class="ed-panel"><h2>Work queue</h2><p>Drafts {{ counts.get('draft',0) }} · In review {{ counts.get('review',0) }}</p><p>Scheduled {{ counts.get('scheduled',0) }} · Published {{ counts.get('published',0) }}</p></div>
+<div class="ed-panel"><h2>Publishing calendar</h2><ul>{% for a in calendar %}<li><a href="{{ url_for('vault_writeup_edit',article_id=a.id) }}">{{ a.title }}</a> · {{ a.scheduled_at }} UTC</li>{% else %}<li>No scheduled articles.</li>{% endfor %}</ul></div>
+<div class="ed-panel"><h2>Article performance</h2><ul>{% for a in views %}<li><a href="{{ url_for('vault_writeup',article_id=a.id) }}">{{ a.title }}</a> · {{ a.views }} views</li>{% else %}<li>No published articles yet.</li>{% endfor %}</ul><small>Estimated browser views since tracking began.</small></div>
+</section>
+<section><h2>Article manager</h2><form method="get"><label>Search articles <input name="q" value="{{ q }}"></label> <button>Search</button></form>
+<div style="overflow:auto"><table><thead><tr><th>Headline</th><th>Status</th><th>Category</th><th>Author</th><th>Actions</th></tr></thead><tbody>
+{% for a in rows %}<tr><td>{{ a.title }} {% if a.featured %}★{% endif %}</td><td>{{ a.status|title }}</td><td>{{ a.category }}</td><td>{{ a.author }}</td><td><a href="{{ url_for('vault_writeup_edit',article_id=a.id) }}">Edit</a> · <a href="{{ url_for('vault_writeup_preview',article_id=a.id) }}">Preview</a></td></tr>
+{% else %}<tr><td colspan="5">No matching articles.</td></tr>{% endfor %}</tbody></table></div>
+<nav>{% if page>1 %}<a href="?page={{ page-1 }}&amp;q={{ q|urlencode }}">Previous</a>{% endif %} {% if more %}<a href="?page={{ page+1 }}&amp;q={{ q|urlencode }}">Next</a>{% endif %}</nav></section>
+</div>
+{% endblock %}

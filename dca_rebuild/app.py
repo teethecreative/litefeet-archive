@@ -5424,4 +5424,4 @@ if os.environ.get("DCA_2026_VERIFIED_EMAIL_ENABLED") == "true":
 
 # Editorial tools on the active Vault application.
 from dca_rebuild.editorial import register_writeups
-register_writeups(app, engine)
+register_writeups(app, engine, private_hash)

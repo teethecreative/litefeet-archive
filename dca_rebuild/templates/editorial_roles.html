@@ -1,0 +1,9 @@
+{% extends "editorial_base.html" %}
+{% block content %}
+<p><a href="{{ url_for('vault_writeups_admin') }}">Editorial Studio</a></p><h1>Editorial team</h1>
+<p>Assign a role to an existing Vault account by its verified email. Editors can edit and review drafts. Writers manage their own drafts and submit them for approval. The main editor publishes.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Email <input type="email" name="email" required></label>
+<label>Role <select name="role"><option value="writer">Writer</option><option value="editor">Editor</option><option value="remove">Remove access</option></select></label><button>Update role</button></form>
+<ul>{% for r in roles %}<li>{{ r.label }} · {{ r.role|title }}</li>{% else %}<li>No additional team members.</li>{% endfor %}</ul>
+{% endblock %}

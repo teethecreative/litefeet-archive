@@ -1,0 +1,8 @@
+{% extends "editorial_base.html" %}
+{% block content %}
+<p><a href="{{ url_for('vault_writeup_edit',article_id=article_id) }}">Back to editor</a></p><h1>Revision history</h1>
+<ul>{% for r in rows %}<li>{{ r.created_at }} UTC
+{% if role=='owner' %}<form method="post" action="{{ url_for('editorial_restore',article_id=article_id) }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ r.id }}"><button onclick="return confirm('Restore this version as a draft? A published article will be taken offline.')">Restore as draft</button></form>{% endif %}</li>
+{% else %}<li>No previous revisions.</li>{% endfor %}</ul>
+{% endblock %}
