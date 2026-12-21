@@ -35,7 +35,7 @@ def form(token,action="draft",**extra):
 def test_public_layout_draft_share_and_publish(studio_app):
     app,engine=studio_app
     client=app.test_client()
-    assert b"No stories have been published" in client.get("/editorial").data
+    assert b"No published stories yet" in client.get("/editorial").data
     assert client.get("/admin/write-ups").status_code==403
     with client.session_transaction() as session:
         session["ledger_admin_authenticated"]=True

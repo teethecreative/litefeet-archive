@@ -178,6 +178,11 @@ def install_information_architecture(app, ns):
         # that includes the navigation but omits the stylesheet.
         if "/css/litefeet-sitewide.css" not in html:
             html = re.sub(r"</head\s*>", lambda match: '<link rel="stylesheet" href="/static/css/litefeet-sitewide.css?v=20261201-nav2">' + match.group(0), html, count=1, flags=re.I)
+        # Load the shared design after page-specific styles on every public page.
+        if "/css/lfv-clean-design.css" not in html:
+            asset = url_for("static", filename="css/lfv-clean-design.css")
+            html = re.sub(r"</head\s*>", lambda match: '<link rel="stylesheet" href="' + asset + '">' + match.group(0),
+                          html, count=1, flags=re.I)
         response.set_data(html)
         return response
 

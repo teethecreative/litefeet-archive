@@ -4,47 +4,59 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static',filename='css/editorial-studio.css') }}">
 <section class="ed-public">
-<header class="ed-masthead">
-<p class="ed-kicker">THE LITEFEET VAULT / PUBLICATION</p>
-<h1>Editorial</h1>
-<p class="ed-deck">The stories, voices and developments shaping LiteFeet culture. We cover the people, music, history and ideas behind the movement.</p>
-{% if can_manage %}<p><a href="{{ url_for('vault_writeups_admin') }}">Open Editorial Studio</a></p>{% endif %}
-</header>
-{% if features %}
-<section aria-labelledby="ed-feature-title">
-<div class="ed-rule"><h2 id="ed-feature-title">Featured coverage</h2><span>EDITORIAL DESK</span></div>
-<div class="ed-features">
-{% for a in features %}
-<article class="ed-story {% if loop.first %}ed-lead{% endif %}">
-{% if a.cover_id %}<a class="ed-image" href="{{ url_for('vault_writeup',article_id=a.id) }}"><img src="{{ url_for('vault_writeup_image',image_id=a.cover_id) }}" alt="" {% if not loop.first %}loading="lazy"{% endif %}></a>{% endif %}
-<div class="ed-story-copy"><p class="ed-kicker">{{ a.category }}</p><h3><a href="{{ url_for('vault_writeup',article_id=a.id) }}">{{ a.title }}</a></h3>
-{% if a.subtitle %}<p>{{ a.subtitle }}</p>{% endif %}
-<p class="ed-meta">By {{ a.author }}{% if a.published_at %} · {{ a.published_at|string|truncate(10,true,'') }}{% endif %}</p></div>
-</article>
-{% endfor %}
-</div>
-</section>
-{% endif %}
-<div class="ed-browse">
-<section aria-labelledby="ed-latest"><div class="ed-rule"><h2 id="ed-latest">{{ 'Latest stories' if features else 'Stories' }}</h2></div>
-<div class="ed-grid">
-{% for a in stories %}
-<article class="ed-story">
-{% if a.cover_id %}<a class="ed-image" href="{{ url_for('vault_writeup',article_id=a.id) }}"><img src="{{ url_for('vault_writeup_image',image_id=a.cover_id) }}" alt="" loading="lazy"></a>{% endif %}
-<div class="ed-story-copy"><p class="ed-kicker">{{ a.category }}</p><h3><a href="{{ url_for('vault_writeup',article_id=a.id) }}">{{ a.title }}</a></h3>
-{% if a.subtitle %}<p>{{ a.subtitle }}</p>{% endif %}
-<p class="ed-meta">By {{ a.author }}{% if a.published_at %} · {{ a.published_at|string|truncate(10,true,'') }}{% endif %}</p></div>
-</article>
-{% else %}<p>{% if features %}More stories will appear here as coverage grows.{% elif q or category %}No stories match your search.{% else %}No stories have been published yet. Check back for coverage from the Vault.{% endif %}</p>{% endfor %}
-</div>
-<nav aria-label="Story pages">{% if page>1 %}<a href="?page={{ page-1 }}&amp;category={{ category|urlencode }}&amp;q={{ q|urlencode }}">Previous</a>{% endif %} {% if more %}<a href="?page={{ page+1 }}&amp;category={{ category|urlencode }}&amp;q={{ q|urlencode }}">Next</a>{% endif %}</nav>
-</section>
-<aside class="ed-sidebar"><h2>Browse editorial</h2>
-<form method="get"><label>Search stories<input name="q" value="{{ q }}" placeholder="Search headlines or authors"></label>
-<label>Category<select name="category"><option value="">All categories</option>{% for c in categories %}<option {% if category==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label><button type="submit">Search</button></form>
-{% if q or category %}<p><a href="{{ url_for('vault_timeline_editorial') }}">Clear filters</a></p>{% endif %}
-<h3>Categories</h3><ul>{% for c in categories %}<li><a href="?category={{ c|urlencode }}" {% if category==c %}aria-current="page"{% endif %}>{{ c }}</a></li>{% endfor %}</ul>
-</aside>
-</div>
+  <header class="ed-masthead">
+    <p class="ed-kicker">THE LITEFEET VAULT</p>
+    <h1>Editorial</h1>
+    <p class="ed-deck">Stories, voices and developments shaping LiteFeet culture. Explore the people, music, history and ideas behind the movement.</p>
+    {% if can_manage %}<a class="ed-text-action" href="{{ url_for('vault_writeups_admin') }}">Open Editorial Studio <span aria-hidden="true">→</span></a>{% endif %}
+  </header>
+  {% if features %}
+  <section class="ed-feature-section" aria-labelledby="ed-feature-title">
+    <div class="ed-section-heading"><div><p class="ed-kicker">EDITORIAL DESK</p><h2 id="ed-feature-title">Featured coverage</h2></div></div>
+    <div class="ed-features">
+      {% for a in features %}
+      <article class="ed-story {% if loop.first %}ed-lead{% endif %}">
+        {% if a.cover_id %}<a class="ed-image" aria-label="Read {{ a.title }}" href="{{ url_for('vault_writeup',article_id=a.id) }}"><img src="{{ url_for('vault_writeup_image',image_id=a.cover_id) }}" alt="" {% if not loop.first %}loading="lazy"{% endif %}></a>{% endif %}
+        <div class="ed-story-copy">
+          <p class="ed-kicker">{{ a.category }}</p>
+          <h3><a href="{{ url_for('vault_writeup',article_id=a.id) }}">{{ a.title }}</a></h3>
+          {% if a.subtitle %}<p class="ed-summary">{{ a.subtitle }}</p>{% endif %}
+          <p class="ed-meta">By {{ a.author }}{% if a.published_at %} · {{ a.published_at|string|truncate(10,true,'') }}{% endif %}</p>
+        </div>
+        <a class="ed-text-action" href="{{ url_for('vault_writeup',article_id=a.id) }}">Read story <span aria-hidden="true">→</span></a>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  <section class="ed-latest-section" aria-labelledby="ed-latest">
+    <div class="ed-section-heading"><div><p class="ed-kicker">THE PUBLICATION</p><h2 id="ed-latest">{{ 'Latest stories' if features else 'Stories' }}</h2></div></div>
+    <form method="get" class="ed-filters" aria-label="Filter editorial stories">
+      <label>Search stories <input name="q" value="{{ q }}" placeholder="Headline or author"></label>
+      <label>Category <select name="category"><option value="">All categories</option>{% for c in categories %}<option {% if category==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      <button type="submit">Search</button>
+      {% if q or category %}<a href="{{ url_for('vault_timeline_editorial') }}">Clear filters</a>{% endif %}
+    </form>
+    <div class="ed-grid">
+      {% for a in stories %}
+      <article class="ed-story">
+        {% if a.cover_id %}<a class="ed-image" aria-label="Read {{ a.title }}" href="{{ url_for('vault_writeup',article_id=a.id) }}"><img src="{{ url_for('vault_writeup_image',image_id=a.cover_id) }}" alt="" loading="lazy"></a>{% endif %}
+        <div class="ed-story-copy">
+          <p class="ed-kicker">{{ a.category }}</p>
+          <h3><a href="{{ url_for('vault_writeup',article_id=a.id) }}">{{ a.title }}</a></h3>
+          {% if a.subtitle %}<p class="ed-summary">{{ a.subtitle }}</p>{% endif %}
+          <p class="ed-meta">By {{ a.author }}{% if a.published_at %} · {{ a.published_at|string|truncate(10,true,'') }}{% endif %}</p>
+        </div>
+        <a class="ed-text-action" href="{{ url_for('vault_writeup',article_id=a.id) }}">Read story <span aria-hidden="true">→</span></a>
+      </article>
+      {% else %}
+      <div class="ed-empty">
+        <h3>{% if q or category %}No matching stories{% elif features %}More coverage coming{% else %}No published stories yet{% endif %}</h3>
+        <p>{% if q or category %}Try another search or category.{% elif features %}New articles will appear here as they are published.{% else %}Published articles will appear here as the Editorial section grows.{% endif %}</p>
+      </div>
+      {% endfor %}
+    </div>
+    <nav class="ed-pagination" aria-label="Story pages">{% if page>1 %}<a href="?page={{ page-1 }}&amp;category={{ category|urlencode }}&amp;q={{ q|urlencode }}">Previous</a>{% endif %} {% if more %}<a href="?page={{ page+1 }}&amp;category={{ category|urlencode }}&amp;q={{ q|urlencode }}">Next</a>{% endif %}</nav>
+  </section>
 </section>
 {% endblock %}
