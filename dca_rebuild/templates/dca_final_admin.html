@@ -49,7 +49,11 @@ body.ledger-admin .lfv-final-workspace :is(a,button[type=submit]){color:var(--te
 <div class="lf-ballot-option">
 <div class="lf-ballot-choice"><span class="lf-ballot-rank admin-rank">{{ p.rank }}</span><strong>{{ p.name }}</strong><span class="lf-ballot-total">{{ p.total }} · {{ (100 * p.total / category_counts[c.id])|round(1) if category_counts.get(c.id) else 0 }}%</span></div>
 <div class="admin-vote-bar" role="img" aria-label="{{ (100 * p.total / category_counts[c.id])|round(1) if category_counts.get(c.id) else 0 }} percent"><span style="width:{{ (100 * p.total / category_counts[c.id]) if category_counts.get(c.id) else 0 }}%"></span></div>
-{% if not election.released %}<details class="admin-nominee-controls"><summary>Disqualify</summary>{{ action('disqualify',p.id,'Confirm disqualification',True) }}</details>{% endif %}
+{% if not election.released %}<details class="admin-nominee-controls"><summary>Merge duplicate</summary>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="merge"><input type="hidden" name="id" value="{{ p.id }}">
+<label>Keep this nominee <select name="target_id" required><option value="">Choose nominee</option>{% for other in c.people if other.id != p.id %}<option value="{{ other.id }}">{{ other.name }} (#{{ other.id }})</option>{% endfor %}</select></label>
+<label>Reason <input name="reason" required maxlength="500"></label><button>Merge votes</button></form></details>
+<details class="admin-nominee-controls"><summary>Disqualify</summary>{{ action('disqualify',p.id,'Confirm disqualification',True) }}</details>{% endif %}
 </div>
 {% else %}<p class="final-note">No nominees listed.</p>{% endfor %}
 </section>

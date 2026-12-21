@@ -84,13 +84,12 @@ def test_scrollable_results_search_keyboard_and_themes(website, database, width)
 
 
 def test_awards_landing_has_short_intro_and_single_actions(website):
-    response = website.test_client().get('/awards/dancers-choice/2026')
-    assert response.status_code == 200
-    html = response.get_data(as_text=True)
-    main = html.split('<main', 1)[1].split('</main>', 1)[0]
-    assert 'Dancer’s Choice Awards' in main or 'THE CULTURE' in main
-    assert main.count('href="/awards/dancers-choice/nominations"') == 1
-    assert main.count('href="/awards/dancers-choice/category-voting"') == 1
-    assert 'Category results' in main
-    assert 'lfv3-awards-side' not in main
-    assert 'One awards program. Two ways in.' not in main
+    client = website.test_client()
+    response = client.get('/awards/dancers-choice/2026')
+    assert response.status_code == 302
+    assert response.headers['Location'].endswith('/2026/voting')
+    main = client.get(response.headers['Location']).get_data(as_text=True).split('<main', 1)[1].split('</main>', 1)[0]
+    assert 'Official Ballot' in main
+    assert 'Nomination archive' in main
+    assert '24 hours' in main
+    assert '72-hour runoff' in main

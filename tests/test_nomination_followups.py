@@ -52,10 +52,8 @@ def test_returning_nominator_sees_private_reminder_only_for_missing_details(webs
     homepage = client.get("/").get_data(as_text=True)
     assert 'nomination-followups.js' in homepage
     assert 'nomination-followups.css' in homepage
-    # Public latest-nomination activity may name nominees, but never exposes
-    # a participant's private follow-up status, contact, or identity hash.
-    assert 'Latest Nominations' in homepage
-    assert 'Historic Nominee' in homepage
+    # The homepage never exposes a participant's private follow-up status.
+    assert 'Historic Nominee' not in homepage
     assert 'needs_details' not in homepage
     with client.session_transaction() as sess:
         assert sess['lf9e_recent_hash'] not in homepage
@@ -80,7 +78,7 @@ def test_followup_keeps_nomination_total_and_cooldown_unchanged(website, databas
         claim = db.query(NominationCooldown).one()
         original_cooldown = claim.next_eligible_at
     page = client.get(PATH).get_data(as_text=True)
-    assert 'Complete your nominations' in page
+    assert 'Check Missing Details' in page
     with client.session_transaction() as sess:
         csrf = sess["lf9e_followup_csrf"]
     response = client.post(PATH, data={
@@ -100,7 +98,7 @@ def test_followup_keeps_nomination_total_and_cooldown_unchanged(website, databas
         assert row.nominee_id == nominee_id
         assert row.moderation_status == "pending"
         assert "community sessions" in row.reason
-    assert "You're all caught up" in client.get(PATH).get_data(as_text=True)
+    assert "You're All Caught Up" in client.get(PATH).get_data(as_text=True)
 
 
 def test_user_cannot_complete_another_nominators_record(website, database):

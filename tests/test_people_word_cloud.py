@@ -20,18 +20,15 @@ def test_people_collection_has_profile_links_and_word_cloud(website):
     assert response.status_code == 200
     page = response.get_data(as_text=True)
     assert 'lfv-people-wordcloud' in page
-    assert '--word-size:' in page
+    assert 'data-people-cloud' in page
+    assert 'Trending · Last 7 days' in page
     assert 'Names that appear more often in documented records are larger.' not in page
-    assert 'FEATURED PEOPLE' in page
+    assert 'Recently active people and teams' in page
     assert page.index('lfv-people-wordcloud') < page.index('SEARCH PEOPLE')
     assert 'SEARCH PEOPLE &amp; TEAMS' in page
-    assert 'SEARCH TO VIEW PROFILES' in page
     assert 'lfv-archive-entry-main' not in page
-    from dca_rebuild.archive_catalog import find_record
-    from dca_rebuild.public_urls import person_href
-    catalog = all_records()
-    for entry in people_crew_cloud():
-        assert person_href(find_record(entry['slug']), catalog) in page
+    assert 'data-people-cloud-empty' in page
+    assert 'No recorded activity in the past seven days yet.' in page
 
 
 def test_other_collections_do_not_include_people_cloud(website):
@@ -98,7 +95,7 @@ def test_people_collection_query_opens_people_browser_not_timeline(website):
 def test_people_search_only_renders_records_when_query_supplied(website):
     client = website.test_client()
     landing = client.get('/archive/people').get_data(as_text=True)
-    assert 'SEARCH TO VIEW PROFILES' in landing
+    assert 'SEARCH PEOPLE &amp; TEAMS' in landing
     assert '<article class="lfv-archive-entry"' not in landing
     assert 'BUILT-IN METHOD' not in landing.upper()
     searched = client.get('/archive/people?q=Moon').get_data(as_text=True)

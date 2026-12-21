@@ -45,7 +45,7 @@ def test_dca_admin_sections_are_private_and_separate(website, database):
     assert "Historical Round 1 category survey" in archive
     assert 'href="/admin/awards"' in archive
     nominee = client.get("/admin/dca/nominations").get_data(as_text=True)
-    assert "NOMINEE REVIEW" in nominee
+    assert "Nomination" in nominee
     assert "2026 Categories" in nominee
 
 

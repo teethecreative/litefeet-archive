@@ -51,7 +51,7 @@ def test_category_and_nominee_graphics_are_from_published_edition(website, datab
 
 
 def test_awards_page_uses_page_scoped_share_controls(website):
-    html = website.test_client().get("/awards/dancers-choice/2026").get_data(as_text=True)
+    html = website.test_client().get("/awards/dancers-choice/2026", follow_redirects=True).get_data(as_text=True)
     assert 'id="lfv-page-controls"' in html
     assert 'id="lfv-page-options"' in html
     assert 'id="lfv-awards-controls"' not in html
@@ -96,7 +96,7 @@ def test_single_nominee_supporter_reasons_are_opt_in_and_not_saved(website, data
     assert client.get(base + "&reason=custom").status_code == 400
     assert client.post(base, data={"category":str(cid), "nominee":str(nid),
         "reason_mode":"custom","reason_text":"x"*181}).status_code == 400
-    html = client.get("/awards/dancers-choice/2026").get_data(as_text=True)
+    html = client.get("/awards/dancers-choice/2026", follow_redirects=True).get_data(as_text=True)
     assert 'id="lfv-page-options"' in html
     assert 'id="lfv-awards-controls"' not in html
 
@@ -152,7 +152,7 @@ def test_only_verified_previously_submitted_reasons_can_be_shared(website, datab
 
 def test_share_modal_has_visible_page_only_controls(website):
     client = website.test_client()
-    html = client.get("/awards/dancers-choice/2026").get_data(as_text=True)
+    html = client.get("/awards/dancers-choice/2026", follow_redirects=True).get_data(as_text=True)
     assert 'id="lfv-page-options"' in html
     assert 'id="lfv-page-controls"' in html
     css = client.get("/static/css/vault-share.css").get_data(as_text=True)

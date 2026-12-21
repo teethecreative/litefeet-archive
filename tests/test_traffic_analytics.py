@@ -20,7 +20,7 @@ def test_agent_classification_is_explicit_and_conservative():
     )
 
 
-def test_all_traffic_is_recorded_but_humans_are_counted_separately(website, database):
+def test_crawlers_are_aggregated_and_humans_are_counted_separately(website, database):
     from dca_rebuild.app import record_ledger_page_view
 
     website.after_request(record_ledger_page_view)
@@ -38,13 +38,11 @@ def test_all_traffic_is_recorded_but_humans_are_counted_separately(website, data
 
     with database[1]() as db:
         views = db.query(LedgerPageView).order_by(LedgerPageView.id).all()
-        assert [row.traffic_type for row in views] == [
-            "human", "bot", "bot", "internal"
-        ]
-        assert views[1].traffic_source == "Meta ExternalAgent"
-        assert views[1].visitor_id == views[2].visitor_id
-        assert views[1].visitor_id != views[0].visitor_id
-        assert views[3].visitor_id == views[0].visitor_id
+        assert [row.traffic_type for row in views] == ["human", "internal"]
+        assert views[1].visitor_id == views[0].visitor_id
+        from dca_rebuild.request_policy import CrawlerDailyCount
+        crawler = db.query(CrawlerDailyCount).filter_by(source="Meta ExternalAgent").one()
+        assert crawler.count == 2
 
     human = client.get("/admin/analytics?traffic=human")
     assert human.status_code == 200

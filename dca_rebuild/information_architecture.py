@@ -34,6 +34,7 @@ SECTION_CATALOG = (
     ('awards', 'Awards & Recognition', '/awards', True),
     ('lock-in', 'Lock In Card Battle Game', '/archive/lock-in', True),
     ('music', 'Music', '/litefeet-music', True),
+    ('editorial', 'Editorial', '/editorial', True),
     ('media', 'Media', '/media', False),
     ('stories', 'Stories & Media', '/stories', False),
     ('community', 'Community', '/community', False),
@@ -84,6 +85,7 @@ def install_information_architecture(app, ns):
             'lock-in' if path.startswith('/archive/lock-in') else
             'calendar' if path.startswith(('/calendar', '/events')) else
             'awards' if path.startswith(('/awards', '/dca', '/litefeet-awards', '/hypeitup-awards')) else
+            'editorial' if path.startswith('/editorial') else
             'music' if path.startswith('/litefeet-music') else
             'media' if path.startswith('/media') else
             'archive' if path.startswith(('/archive', '/community', '/submit', '/newsletter')) else

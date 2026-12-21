@@ -405,7 +405,7 @@ def test_host_can_add_unadvertised_battle_without_altering_flyer(website, databa
     assert "Surprise Dancer vs Another Dancer" in public
     assert "Added at the event" in public
     assert "Watch battle on YouTube" in public
-    assert "Voting open" in public
+    assert 'aria-label="Community poll results"' in public
     assert all(row["label"] != "Surprise Dancer vs Another Dancer"
                for group in matchups(find_record(slug)) for row in group["items"])
     assert client.post(path, data=data).status_code == 409

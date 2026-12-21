@@ -52,12 +52,14 @@ def test_close_blocks_new_support_preserves_provisional_standings(website, datab
 def test_schedule_and_reason_copy(website, monkeypatch):
     monkeypatch.delenv('DCA_2026_NOMINATIONS_CLOSE_AT', raising=False)
     client = website.test_client()
-    for path in (PATH, '/awards/dancers-choice', '/awards/dancers-choice/2026'):
-        response = client.get(path)
-        assert response.status_code == 200
-        page = response.get_data(as_text=True)
-        assert 'November 30, 2026 at 11:59 PM' in page
-        assert 'announced separately' not in page
-    page = client.get(PATH).get_data(as_text=True)
-    assert 'without repeating it' in page
-    assert 'every new nomination must include a reason' not in page
+    response = client.get(PATH)
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert 'November 30, 2026 at 11:59 PM' in page
+    assert 'announced separately' not in page
+    assert "New nominees need a reason" in page
+    assert "another isn't required" in page
+    redirect = client.get('/awards/dancers-choice/2026')
+    assert redirect.status_code == 302
+    assert redirect.headers['Location'].endswith('/2026/voting')
+    assert client.get('/awards/dancers-choice').status_code == 200

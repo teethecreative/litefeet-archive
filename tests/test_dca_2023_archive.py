@@ -85,13 +85,13 @@ def test_public_archive_renders_every_entry_without_duplicate_winners(website):
         assert set(rendered['winners']).isdisjoint(rendered['others'])
     main = html.split('<main',1)[1].split('</main>',1)[0]
     assert 'still being collected' not in main
-    assert 'nominees, and winners' not in main
+    assert 'nominees, and winners' in main
     for private_source in ['Fixed Public Votes','Original Vote Option','PDF Page','adjusted_count_categories','underlying_pdf_independently_rechecked','all_nominee_fixed_votes.csv']:
         assert private_source not in html
     assert 'votes' not in main.lower() and 'ranking' not in main.lower()
-    assert 'Help Preserve LiteFeet History' in main
-    assert 'href="/awards/litefeet-awards#contribute"' in main
-    assert 'August 2023' in main and 'HISTORICAL AWARDS ARCHIVE' in main
+    assert 'Help Complete the Archive' in main
+    assert 'href="/submit?type=archive:correction"' in main
+    assert 'Dancer’s Choice Awards 2023' in main and '2023 Overview' in main
 
 
 def test_archive_is_read_only_and_contribution_workflow_still_works(website, database):
@@ -104,20 +104,14 @@ def test_archive_is_read_only_and_contribution_workflow_still_works(website, dat
     with factory() as db:
         assert [db.query(model).count() for model in models] == before
     form = client.get('/awards/litefeet-awards').get_data(as_text=True)
-    assert 'id="contribute"' in form
-    assert 'action="/awards/litefeet-awards/submit"' in form
+    assert 'action="/awards/litefeet-awards/submit"' not in form
     response = client.post('/awards/litefeet-awards/submit', data=dict(
-        submission_type='award_winner',year='2023',category_name='DCA 2023 — Best Trickster',
-        winner_name='Kid Smoove',additional_details='Historical correction for review',
-        source_information='Community-provided historical evidence'))
-    assert response.status_code == 200
+        submission_type='award_winner', year='2023', category_name='DCA 2023 — Best Trickster',
+        winner_name='Kid Smoove'))
+    assert response.status_code == 410
     with factory() as db:
-        contribution = db.query(LFAArchiveSubmission).one()
-        assert contribution.year == 2023 and contribution.status == 'pending'
-        assert contribution.category_name == 'DCA 2023 — Best Trickster'
-        assert contribution.source_information == 'Community-provided historical evidence'
         assert [db.query(model).count() for model in models] == before
-    # Do not replace other historical edition templates or routes.
+        assert db.query(LFAArchiveSubmission).count() == 0
     unrelated = client.get('/awards/litefeet-awards/2023').get_data(as_text=True)
     assert 'id="dca-2023-archive"' not in unrelated
 

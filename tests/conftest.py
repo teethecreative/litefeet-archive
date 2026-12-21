@@ -42,6 +42,9 @@ def website(database, monkeypatch, tmp_path):
     monkeypatch.setenv('DCA_2026_NOMINATIONS_CLOSE_AT', '2099-12-01T00:00:00-05:00')
     monkeypatch.setenv('DCA_2026_FOLLOWUPS_ENABLED', 'true')
     module = importlib.import_module('dca_rebuild.app')
+    monkeypatch.setattr(module.app, 'secret_key', 'test-only-verification-secret')
+    # Feature modules register their models during app import.
+    Base.metadata.create_all(database[0])
     monkeypatch.setattr(module, 'SessionLocal', database[1])
     # install_phase9e captures its session factory when registering routes.
     monkeypatch.setattr(module, 'engine', database[0])

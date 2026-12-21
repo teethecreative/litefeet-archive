@@ -39,6 +39,7 @@ from dca_rebuild.models import LedgerEra
 from dca_rebuild.lfa_2026_data import LFA_2026_WINNERS
 from dca_rebuild.traffic_classification import classify_traffic
 from dca_rebuild.analytics_engagement import VaultPageEngagement, VaultAnalyticsIdentityLink
+from dca_rebuild.request_policy import CrawlerDailyCount, record_crawler, install_request_policy
 
 app = Flask(__name__)
 app.secret_key = (
@@ -48,6 +49,7 @@ app.secret_key = (
 )
 
 engine = create_engine(DATABASE_URL)
+install_request_policy(app)
 
 
 @app.context_processor
@@ -55,7 +57,9 @@ def ledger_template_globals():
     if session.get("ledger_admin_authenticated"):
         if "dca_moderation_csrf" not in session:
             session["dca_moderation_csrf"] = secrets.token_urlsafe(32)
+    from dca_rebuild.email_verification import verification_enabled
     return {
+        "vault_email_verification_available": verification_enabled() and "dca_verify_email" in app.view_functions,
         "current_year": datetime.utcnow().year,
         "dca_moderation_csrf": session.get(
             "dca_moderation_csrf", ""
@@ -263,7 +267,7 @@ def record_ledger_page_view(response):
         return response
 
     if request.path.startswith((
-        "/admin", "/static", "/health", "/favicon"
+        "/admin", "/static", "/health", "/favicon", "/editorial-share", "/analytics", "/privacy"
     )):
         return response
 
@@ -279,10 +283,12 @@ def record_ledger_page_view(response):
     )
 
     if traffic_type == "bot":
-        # Most crawlers reject cookies. Stable agent-group identifiers prevent
-        # treating every robot request as a new unique human browser.
-        agent = request.headers.get("User-Agent", "")
-        visitor_id = hashlib.sha256(("bot:" + agent).encode()).hexdigest()[:32]
+        # Keep only daily source totals for new crawler traffic.
+        try:
+            record_crawler(engine, traffic_source or "Other automated", datetime.now(ZoneInfo("America/New_York")).date())
+        except Exception:
+            app.logger.exception("Crawler analytics aggregation failed")
+        return response
     else:
         # First-party browser identity survives new Flask sessions.
         visitor_id = request.cookies.get("lf_ledger_visitor", "")
@@ -2430,7 +2436,7 @@ def awards_home():
 @app.route("/awards/dancers-choice/2026")
 def dca_2026_home():
     # Preserve shared/bookmarked URLs without showing an extra landing page.
-    return redirect(url_for("dca_nominations_closed"), code=302)
+    return redirect(url_for("dca_final_voting"), code=302)
 
 
 @app.route("/awards/dancers-choice/2023")
@@ -4750,6 +4756,17 @@ def admin_analytics():
                 .all()
             )
         ]
+        # Combine historical per-request crawler records with new daily totals.
+        aggregated = db.query(CrawlerDailyCount.source, func.sum(CrawlerDailyCount.count)).filter(
+            CrawlerDailyCount.day >= start_local.date(),
+            CrawlerDailyCount.day < end_local.date(),
+        ).group_by(CrawlerDailyCount.source).all()
+        from collections import Counter
+        combined = Counter(dict(bot_sources))
+        for source, count in aggregated:
+            combined[source] += count
+        bot_sources = combined.most_common(20)
+        traffic_counts["bot"] += sum(count for _, count in aggregated)
         selected_views = db.query(LedgerPageView).filter(*time_filters)
         if traffic != "all":
             selected_views = selected_views.filter(
@@ -5403,3 +5420,8 @@ install_final_voting(app, globals())
 if os.environ.get("DCA_2026_VERIFIED_EMAIL_ENABLED") == "true":
     from dca_rebuild.sitewide_accounts import install_sitewide_accounts
     install_sitewide_accounts(app, SessionLocal, private_hash)
+
+
+# Editorial tools on the active Vault application.
+from dca_rebuild.editorial import register_writeups
+register_writeups(app, engine)

@@ -1,9 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ seo.title if seo else 'LiteFeet Music | The LiteFeet Vault' }}</title>
 {% include "_seo_head.html" %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-editorial-v2.css') }}">
+{% include "_vault_styles.html" %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-consistency-v5.css') }}">
 <style>
 .lfv-music-page{max-width:1160px;margin:auto;padding:36px 20px 70px}

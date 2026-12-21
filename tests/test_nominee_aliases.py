@@ -64,9 +64,9 @@ def test_form_checks_alias_before_submission_and_adds_to_canonical_person(websit
     assert data['already_listed'] is True
     assert data['canonical_name'] == 'D Astro'
     category = client.get(PATH+'?category=1').get_data(as_text=True)
-    assert 'NOMINATE SOMEONE' in category
-    assert category.index('NOMINATE SOMEONE') < category.index('SUGGESTIONS')
-    assert '10 NOMINATIONS' in category
+    assert 'Nominate in this category' in category
+    assert 'D Astro' in category
+    assert '10 nominations' in category
     assert 'A astro' not in category
     assert client.post(PATH, data={
         'csrf_token':token,'category_id':1,'name':'A Astro',

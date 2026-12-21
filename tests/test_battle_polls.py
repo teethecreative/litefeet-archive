@@ -41,10 +41,10 @@ def test_only_confirmed_two_sided_ties_and_youtube_decides_open(website, databas
     assert rows[0]["total_votes"] == 3
     assert (rows[0]["percent_a"], rows[0]["percent_b"]) == (67, 33)
     html = website.test_client().get("/archive/records/whos-world-is-this-2025").get_data(as_text=True)
-    assert "Voting open" in html
-    assert "67% (2)" in html
-    assert "33% (1)" in html
-    assert "Winner: Nana" in html or "Winner: " in html
+    assert 'aria-label="Community poll results"' in html
+    assert "67%" in html and "33%" in html
+    assert "3 votes" in html
+    assert rows[2]["outcome_label"] in html
 
 
 def test_poll_voting_requires_verified_identity_and_preserves_official_result(website, database):

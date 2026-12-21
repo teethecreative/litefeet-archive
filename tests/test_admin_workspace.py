@@ -34,7 +34,9 @@ def test_admin_overview_reuses_existing_routes_and_pending_sources(website, data
     html = client.get("/admin").get_data(as_text=True)
     assert "Activity" in html and "LAST 30 DAYS" in html
     assert "Development" in html and "Analytics" in html
-    assert html.index("Beta feedback") < html.index("example-event") < html.index("Studio Event")
+    assert 'aria-label="Beta feedback: 1 pending"' in html
+    assert 'aria-label="Archive: 1 pending"' in html
+    assert 'aria-label="Events: 1 pending"' in html
     assert client.get("/admin/review-queue?section=events").status_code == 303
     assert client.get("/admin/analytics").status_code == 200
 
@@ -174,7 +176,10 @@ def test_admin_overview_date_scope_and_simple_workspaces(website, database):
     assert "Review Queue" not in html
     assert "Workspace" in html
     assert "lfv-admin-overview__tools" in html
-    assert (now-timedelta(days=2)).strftime("%m-%d-%Y") in html
+    from zoneinfo import ZoneInfo
+    from datetime import timezone
+    expected_day = (now-timedelta(days=2)).replace(tzinfo=timezone.utc).astimezone(ZoneInfo("America/New_York"))
+    assert expected_day.strftime("%m-%d-%Y") in html
     assert client.get("/admin?page=0").status_code == 400
 
 
