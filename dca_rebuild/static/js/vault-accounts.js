@@ -5,7 +5,6 @@
   const step = document.getElementById("vault-account-step");
   const feedback = document.getElementById("vault-account-feedback");
   if (!entry || !dialog || !step || !feedback) return;
-  const storageKey = "vault-onboarding-seen-v1";
   const paths = new Set(["/account", "/account/login", "/account/setup",
     "/account/reset", "/account/logout", "/awards/dancers-choice/verify-email"]);
   const wasVerified = entry.dataset.verified === "1";
@@ -27,7 +26,7 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", placeEntry);
   else placeEntry();
-  function show() { if (!dialog.open) dialog.showModal(); }
+  function show() { if (!dialog.open) dialog.show(); }
   function close() { if (!busy && dialog.open) dialog.close(); }
   function message(text) { feedback.textContent = text || ""; feedback.hidden = !text; }
   function timezone() {
@@ -111,16 +110,12 @@
   }
   entry.addEventListener("click", () => wasVerified ? openAuth(entry.dataset.accountUrl) : show());
   dialog.querySelector(".vault-account-close").addEventListener("click", close);
-  dialog.addEventListener("click", e => { if (e.target === dialog || e.target.closest(".vault-account-later")) close(); });
+  dialog.addEventListener("click", e => { if (e.target.closest(".vault-account-later")) close(); });
   dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
   dialog.addEventListener("close", () => {
-    try { sessionStorage.setItem(storageKey, "1"); } catch (_) {}
     if (!finished && verified !== wasVerified) location.reload();
   });
-  if (!wasVerified) {
-    try { if (!sessionStorage.getItem(storageKey)) { sessionStorage.setItem(storageKey, "1"); show(); } }
-    catch (_) { show(); }
-  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && dialog.open) close(); });
   dialog.addEventListener("submit", e => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
