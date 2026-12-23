@@ -43,6 +43,7 @@
 </dl>
 {% if event.description %}<div class="lfv-calendar-detail-description"><h2>About this event</h2><p>{{ event.description }}</p></div>{% endif %}
 {% if event.notice %}<p class="lfv-calendar-detail-note">{{ event.notice }}</p>{% endif %}
+{% if event.holiday_notice %}<p class="lfv-calendar-detail-note" role="note">{{ event.holiday_notice }}</p>{% endif %}
 <div class="lfv-calendar-detail-actions">
 {% if event.start_time and event.end_time %}<a class="lfv-calendar-submit lfv-primary-cta" href="{{ calendar_actions.google }}" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
 <a class="lfv-event-secondary-action" href="{{ url_for('vault_calendar_event_ics',event_date=event.date,slug=event.href.rsplit('/',1)[-1]) }}">Apple / Outlook calendar</a>{% endif %}

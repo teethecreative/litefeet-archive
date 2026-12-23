@@ -452,3 +452,12 @@ html.lfv-sitewide #vault-calendar .lfv-calendar-full-event{padding:8px 0!importa
   html.lfv-sitewide #vault-calendar .lfv-calendar-month-grid td.lfv-calendar-date-cell{height:105px}
   html.lfv-sitewide #vault-calendar .lfv-calendar-day-tile{min-height:105px;padding:7px}
 }
+
+/* Calendar observances and public birthday controls */
+.lfv-calendar-header-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.lfv-calendar-legend{font-size:.85rem}
+.lfv-calendar-tile-tag{display:block;font-size:.72rem;line-height:1.25;overflow-wrap:anywhere;font-weight:600}
+.lfv-holiday-notice{margin-top:6px!important;font-weight:600}
+.lfv-birthday-form{display:grid;gap:10px;max-width:420px;margin:16px 0}
+.lfv-birthday-form input:not([type=checkbox]),.lfv-birthday-form select{box-sizing:border-box;width:100%;padding:10px}
+.lfv-birthday-form button,.lfv-calendar-detail-panel form button{justify-self:start}

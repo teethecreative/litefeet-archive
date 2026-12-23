@@ -17,10 +17,15 @@
     <div class="lfv-calendar-intro-copy">
       <p class="lfv3-eyebrow">WHAT'S HAPPENING</p>
       <h1>LiteFeet Calendar</h1>
-      <p>Upcoming battles, dance labs, classes, workshops and community gatherings. Recurring sessions appear on each scheduled day.</p>
+      <p>Community events, weekly sessions, US holidays and birthdays. Recurring sessions appear on each scheduled day.</p>
     </div>
-    <a class="lfv-calendar-submit lfv-primary-cta" href="{{ url_for('vault_submit') }}">Add an Event +</a>
+    <div class="lfv-calendar-header-actions">
+      <a class="lfv-calendar-submit lfv-primary-cta" href="{{ url_for('vault_submit') }}">Add an Event +</a>
+      <a class="lfv-event-secondary-action" href="{{ url_for('vault_calendar_birthday') }}">Add or edit my birthday</a>
+    </div>
   </header>
+  {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
+  <p class="lfv-calendar-legend"><span>Federal holiday</span> · <span>US observance</span> · <span>Birthday</span></p>
   <nav class="lfv-calendar-month-navigation" aria-label="Calendar month">
     {% if previous_month %}<a href="{{ url_for('legacy_calendar', date=previous_month) }}" aria-label="Previous month">← Previous month</a>{% else %}<span></span>{% endif %}
     <h2>{{ month_heading }}</h2>
@@ -40,14 +45,24 @@
            aria-label="View all events for {{ day.iso }}"
            {% if selected_day and selected_day.isoformat() == day.iso %}aria-current="date"{% endif %}></a>
         <span class="lfv-calendar-date-number">{{ day.number }}</span>
-        {% if day.events %}
+        {% if day.events or day.holidays or day.birthdays %}
         <div class="lfv-calendar-tile-events">
-          {% for event in day.events[:2] %}
+          {% set holidays_shown = day.holidays[:2] %}
+          {% set birthdays_shown = day.birthdays[:2 - (holidays_shown|length)] %}
+          {% set event_slots = 2 - (holidays_shown|length) - (birthdays_shown|length) %}
+          {% for holiday in holidays_shown %}
+          <span class="lfv-calendar-tile-tag" title="{{ holiday.kind }}">{{ holiday.name }}</span>
+          {% endfor %}
+          {% for birthday in birthdays_shown %}
+          <span class="lfv-calendar-tile-tag" title="Birthday">{{ birthday.name }}’s birthday</span>
+          {% endfor %}
+          {% for event in day.events[:event_slots] %}
           <a class="lfv-calendar-tile-event" href="{{ event.public_href or event.href }}" title="{{ event.title }}">{{ event.title }}</a>
           {% endfor %}
-          {% if day.events|length > 2 %}
+          {% set total = (day.events|length) + (day.holidays|length) + (day.birthdays|length) %}
+          {% if total > 2 %}
           <a class="lfv-calendar-tile-more" href="{{ url_for('legacy_calendar', date=day.iso, day=day.iso) }}#calendar-list-heading">
-            See {{ day.events|length - 2 }} more
+            See {{ total - 2 }} more
           </a>
           {% endif %}
         </div>
@@ -64,14 +79,27 @@
     <h2 id="calendar-list-heading">{% if selected_day %}Events on {{ selected_day.strftime('%B %d, %Y') }}{% else %}Events in {{ month_heading }}{% endif %}</h2>
     {% if selected_day %}<a class="lfv-calendar-clear-day" href="{{ url_for('legacy_calendar', date=selected_month.isoformat()) }}#calendar-list-heading">View all dates this month</a>{% endif %}
     {% for day in visible_days %}
-      {% if day.events %}
+      {% if day.events or day.holidays or day.birthdays %}
       <section class="lfv-calendar-day-group" id="calendar-day-{{ day.iso }}">
-        <h3><time datetime="{{ day.iso }}">{{ day.events[0].display_date }}</time></h3>
+        <h3><time datetime="{{ day.iso }}">{{ day.display_date }}</time></h3>
+        {% for holiday in day.holidays %}
+        <article class="lfv-calendar-full-event">
+          <div class="lfv-calendar-event-copy"><h4>{{ holiday.name }}</h4></div>
+          <span class="lfv-calendar-event-status">{{ holiday.kind }}</span>
+        </article>
+        {% endfor %}
+        {% for birthday in day.birthdays %}
+        <article class="lfv-calendar-full-event">
+          <div class="lfv-calendar-event-copy"><h4>{{ birthday.name }}’s birthday</h4></div>
+          <span class="lfv-calendar-event-status">Birthday</span>
+        </article>
+        {% endfor %}
         {% for event in day.events %}
         <article class="lfv-calendar-full-event">
           <div class="lfv-calendar-event-copy">
             <h4><a href="{{ event.public_href or event.href }}">{{ event.title }}</a></h4>
             {% if event.description %}<p>{{ event.description }}</p>{% endif %}
+            {% if event.holiday_notice %}<p class="lfv-holiday-notice">{{ event.holiday_notice }}</p>{% endif %}
           </div>
           <span class="lfv-calendar-event-status">{{ event.status }}</span>
         </article>

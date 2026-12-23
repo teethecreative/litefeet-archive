@@ -7,6 +7,8 @@ from urllib.parse import urlencode
 from flask import abort, render_template, request, Response, url_for
 
 from dca_rebuild.upcoming_calendar import upcoming_calendar, event_slug
+from dca_rebuild.calendar_holidays import us_holidays
+from dca_rebuild.calendar_birthdays import birthdays_in_month, install_calendar_birthdays
 
 
 def _selected_month(value, today):
@@ -118,6 +120,12 @@ def install_calendar_pages(app, ns):
             today=selected, window_days=last_day,
             session_factory=ns["SessionLocal"],
         )
+        holidays = us_holidays(selected.year)
+        birthdays = birthdays_in_month(ns["SessionLocal"], selected.month)
+        for day in result["days"]:
+            day["holidays"] = [h for h in holidays if h["date"].isoformat() == day["iso"]]
+            day["birthdays"] = [b for b in birthdays if b["day"] == day["number"]]
+            day["display_date"] = date.fromisoformat(day["iso"]).strftime("%B %-d, %Y")
         # Selecting a day filters the event list rather than scrolling to it.
         day_value = request.args.get("day")
         selected_day = None
@@ -131,7 +139,7 @@ def install_calendar_pages(app, ns):
             selected_day = candidate
         visible_days = [day for day in result["days"]
                         if day["iso"] == selected_day.isoformat()] if selected_day else result["days"]
-        visible_count = sum(len(day["events"]) for day in visible_days)
+        visible_count = sum(len(day["events"]) + len(day["holidays"]) + len(day["birthdays"]) for day in visible_days)
         weeks = []
         row = [None] * selected.weekday()
         for day in result["days"]:
@@ -166,6 +174,8 @@ def install_calendar_pages(app, ns):
         return Response(_event_ics(event), mimetype="text/calendar",
                         headers={"Content-Disposition": "attachment; filename=litefeet-event.ics",
                                  "Cache-Control": "private, no-store"})
+
+    install_calendar_birthdays(app, ns)
 
     app.add_url_rule(
         "/calendar/events/<event_date>/<slug>/calendar.ics",
