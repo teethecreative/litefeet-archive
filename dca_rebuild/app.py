@@ -5425,3 +5425,13 @@ if os.environ.get("DCA_2026_VERIFIED_EMAIL_ENABLED") == "true":
 # Editorial tools on the active Vault application.
 from dca_rebuild.editorial import register_writeups
 register_writeups(app, engine, private_hash)
+
+
+# Recover previously submitted, verified legacy requests into the ordinary
+# moderation queue. Run only on the production Vault, after all public data
+# providers are registered. A failed recovery must not take the site offline.
+if os.environ.get("RENDER_SERVICE_ID") == "srv-d8dha142m8qs7388c91g":
+    try:
+        app.extensions["recover_legacy_pending_claims"]()
+    except Exception:
+        app.logger.exception("Legacy profile claim recovery failed")
