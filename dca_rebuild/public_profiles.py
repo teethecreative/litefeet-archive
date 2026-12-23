@@ -476,6 +476,11 @@ class PublicProfileIndex:
         entry = self.by_name(name)
         return entry["href"] if entry else None
 
+    def published_profiles(self):
+        """Existing public profiles only, for private administrator selection."""
+        return sorted((entry for entry in self._profiles.values() if entry.get("href")),
+                      key=lambda entry: (entry["name"].casefold(), entry["href"]))
+
     def by_slug(self, slug):
         return self._by_slug.get(slug)
 
