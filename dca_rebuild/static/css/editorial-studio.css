@@ -94,3 +94,77 @@ html body .vault-section-page .ed-public .ed-masthead .ed-text-action {
   background:transparent!important;color:var(--ed-ink)!important;border:0!important;
   padding:0!important;margin-top:14px!important;display:inline-flex;gap:10px;
 }
+
+
+/* Neutral palette for editorial reading and management. */
+body.editorial-workspace {
+  --ed-ink:#202020; --ed-muted:#585858; --ed-line:#d9d9d9;
+  --ed-surface:#fff; --ed-gold:#777; --ed-navy:#333;
+  background:#f6f6f4!important; color:var(--ed-ink)!important;
+}
+html[data-theme="dark"] body.editorial-workspace, html.dark body.editorial-workspace {
+  --ed-ink:#f1f1ef; --ed-muted:#bcbcb9; --ed-line:#484846;
+  --ed-surface:#242423; --ed-gold:#aaa; --ed-navy:#ddd;
+  background:#191919!important; color:var(--ed-ink)!important;
+}
+body.editorial-workspace .vault-section-page {
+  background:transparent!important; color:var(--ed-ink)!important;
+}
+html body.editorial-workspace .vault-section-page :is(.ed-studio,.ed-studio > header,
+.ed-studio > section,.ed-public,.ed-public > header,.ed-public > section) {
+  background:transparent!important; background-image:none!important;
+  border:0!important; border-radius:0!important; box-shadow:none!important;
+  color:var(--ed-ink)!important;
+}
+html body.editorial-workspace .vault-section-page :is(.ed-studio > header,.ed-studio > section)::before,
+html body.editorial-workspace .vault-section-page :is(.ed-studio > header,.ed-studio > section)::after {
+  content:none!important; display:none!important;
+}
+html body.editorial-workspace .vault-section-page .ed-studio > header {
+  padding:0 0 22px!important; margin:0!important; border-bottom:1px solid var(--ed-line)!important;
+  position:static!important; overflow:visible!important;
+}
+html body.editorial-workspace .vault-section-page :is(.ed-studio,.ed-public) :is(h1,h2) {
+  color:var(--ed-ink)!important; text-transform:none!important; letter-spacing:-.035em!important;
+}
+html body.editorial-workspace .vault-section-page .ed-studio h1 {
+  font-size:clamp(2rem,4vw,3rem)!important; line-height:1.12!important;
+}
+html body.editorial-workspace .vault-section-page .ed-studio > section {
+  padding:0!important; margin:0!important;
+}
+html body.editorial-workspace .vault-section-page :is(.ed-panel,.ed-story,.ed-empty) {
+  background:var(--ed-surface)!important; border:1px solid var(--ed-line)!important;
+  border-radius:8px!important; box-shadow:none!important; color:var(--ed-ink)!important;
+}
+html body.editorial-workspace .vault-section-page :is(.ed-studio-actions,.ed-filters) :is(a,button),
+html body.editorial-workspace .vault-section-page :is(.ed-studio,.ed-public) button {
+  background:var(--ed-surface)!important; color:var(--ed-ink)!important;
+  border:1px solid var(--ed-line)!important; border-radius:6px!important;
+  box-shadow:none!important; text-decoration:none!important;
+}
+html body.editorial-workspace .vault-section-page .ed-studio-actions a:first-child {
+  background:var(--ed-ink)!important; color:var(--ed-surface)!important;
+  border-color:var(--ed-ink)!important;
+}
+.ed-studio-actions a {padding:10px 14px; font-weight:650}
+html body.editorial-workspace .vault-section-page .ed-masthead {
+  border-top:0!important; border-bottom:1px solid var(--ed-line)!important;
+}
+html body.editorial-workspace .vault-section-page .ed-text-action span {color:var(--ed-muted)!important}
+
+html body.editorial-workspace .vault-section-page :is(.ed-studio,.ed-public) {
+  --ed-ink:inherit; --ed-muted:inherit; --ed-line:inherit;
+  --ed-surface:inherit; --ed-gold:inherit; --ed-navy:inherit;
+}
+html body.editorial-workspace :is(.awards-global-nav,.lfv-shell) {
+  background:#fff!important; background-image:none!important; color:#202020!important;
+  border-color:#d9d9d9!important; box-shadow:none!important;
+}
+html body.editorial-workspace :is(.awards-global-nav,.lfv-shell) :is(.awards-brand,.lfv-shell-brand,.lfv-shell-nominations) {
+  color:#202020!important; background:transparent!important; border-color:#d9d9d9!important;
+}
+html[data-theme="dark"] body.editorial-workspace :is(.awards-global-nav,.lfv-shell),
+html.dark body.editorial-workspace :is(.awards-global-nav,.lfv-shell) {
+  background:#242423!important; color:#f1f1ef!important; border-color:#484846!important;
+}
