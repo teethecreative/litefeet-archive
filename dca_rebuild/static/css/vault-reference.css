@@ -137,3 +137,11 @@ html.lfv-sidebar-collapsed :is(.lfv-sidebar-brand a,.lfv-sidebar-links,.lfv-side
     grid-template-columns:1fr!important;
   }
 }
+
+/* Account access stays in the sidebar. Authentication opens only on selection. */
+html body .lfv-sidebar #vault-account-entry {
+  display:inline-flex; align-items:center; min-height:40px; padding:8px 12px!important;
+  background:transparent!important; color:#fff!important; border:1px solid var(--vault-gold)!important;
+  border-radius:7px!important; text-decoration:none!important; font:800 .9rem Arial,sans-serif;
+}
+html body .lfv-sidebar #vault-account-entry:hover { color:#f5d577!important; }
