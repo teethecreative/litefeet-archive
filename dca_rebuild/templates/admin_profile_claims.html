@@ -87,22 +87,6 @@ html body.ledger-admin main.lfv-claim-admin .claim-actions button{padding:8px 0!
 {% endfor %}
 </ul>
 {% else %}<p class="claim-empty">No claims in this view.</p>{% endif %}
-{% if legacy_claims %}
-<section class="claim-legacy" aria-label="Legacy account-link requests">
-<h2>Legacy account-link requests</h2>
-<p>These older requests are not automatically granted ownership. Import an eligible request into the current queue, then confirm identity before approval.</p>
-<ul class="claim-list">
-{% for legacy in legacy_claims %}
-<li class="claim-row">
-<div><strong>{{ legacy.display_name }}</strong><p class="claim-meta">{{ legacy.email }}</p></div>
-<div>{% if legacy.profile_href %}<a class="claim-link" href="{{ legacy.profile_href }}">Open current profile</a>{% else %}No unambiguous published profile match{% endif %}<p class="claim-meta">Original request: {{ legacy.requested_at }}</p></div>
-<div class="claim-status">{{ legacy.existing_status|title if legacy.existing_status else 'Legacy pending' }}</div>
-<div>{% if legacy.eligible %}<form class="claim-actions" method="post" action="{{ url_for('admin_import_legacy_profile_claim', legacy_id=legacy.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Import for review</button></form>{% elif not legacy.existing_status %}Manual reconciliation required{% endif %}</div>
-</li>
-{% endfor %}
-</ul>
-</section>
-{% endif %}
 </main>
 <script defer src="{{ url_for('static',filename='js/litefeet-sitewide.js') }}"></script>
 </body>
