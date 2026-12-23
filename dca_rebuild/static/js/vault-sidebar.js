@@ -72,7 +72,7 @@
     }
     document.body.prepend(sidebar, mobile, backdrop);
     document.dispatchEvent(new Event('lfv:sidebar-ready'));
-    const media = window.matchMedia('(max-width: 900px)');
+    const media = window.matchMedia('(max-width: 1024px)');
     let mobileOpen = false, collapsed = false;
     const inertBefore = new Map();
     function lockBackground(lock) {
