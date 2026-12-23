@@ -10,7 +10,7 @@ import os
 import requests
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
-from sqlalchemy import Column, DateTime, Integer, String, Text
+from sqlalchemy import Column, DateTime, Integer, String, Text, inspect, text, func
 
 from dca_rebuild.models import Base, DCANominationContact
 from dca_rebuild.profile_wall import (
@@ -85,7 +85,13 @@ def install_profile_claims(app, session_factory):
                 else request.args.get("profile")) or ""
         profile = _profile_for_path(path, session_factory)
         if profile is None:
-            abort(404)
+            from dca_rebuild.legacy_profile_routes import legacy_dancer_profile
+            profile = legacy_dancer_profile(path, session_factory)
+            if profile is None:
+                abort(404)
+            path = profile["href"]
+            if request.method == "GET":
+                return redirect(url_for("vault_profile_claim", profile=path), code=302)
         who = verified_nominator_hash()
         csrf_token = csrf()
 
@@ -160,6 +166,75 @@ def install_profile_claims(app, session_factory):
         )
         return response, 200, {"Cache-Control": "private, no-store",
                                "X-Robots-Tag": "noindex, nofollow"}
+
+    def legacy_pending_claims(db, only_id=None, lock=False):
+        # Legacy deployments and clean installations may not have these tables.
+        if not all(inspect(db.get_bind()).has_table(name) for name in
+                   ("profile_account_links", "archive_users", "dancer_profiles")):
+            return []
+        from dca_rebuild.legacy_profile_routes import legacy_dancer_profile
+        sql = """
+            SELECT l.id, l.requested_at, u.display_name, u.email, d.profile_slug
+            FROM profile_account_links l
+            JOIN archive_users u ON u.id=l.user_id
+            JOIN dancer_profiles d ON d.id=l.profile_id
+            WHERE l.status='pending' AND l.profile_type='dancer'
+              AND u.account_status='approved'
+        """
+        if only_id is not None:
+            sql += " AND l.id=:legacy_id"
+        sql += " ORDER BY l.id"
+        if lock and db.get_bind().dialect.name == "postgresql":
+            sql += " FOR UPDATE OF l"
+        rows = db.execute(text(sql), {"legacy_id": only_id} if only_id is not None else {}).mappings()
+        result = []
+        for row in rows:
+            profile = legacy_dancer_profile("/dancers/" + str(row["profile_slug"]), session_factory)
+            email = (row["email"] or "").strip()
+            contacts = db.query(DCANominationContact).filter(
+                func.lower(func.trim(DCANominationContact.email_address)) == email.casefold()
+            ).limit(2).all() if email else []
+            contact = contacts[0] if len(contacts) == 1 else None
+            existing = None
+            if profile and contact:
+                existing = db.query(VaultProfileClaim).filter_by(
+                    profile_href=profile["href"], claimant_hash=contact.submitter_hash
+                ).order_by(VaultProfileClaim.created_at.desc()).first()
+            result.append(dict(id=row["id"], display_name=row["display_name"],
+                               requested_at=row["requested_at"],
+                               profile_href=profile["href"] if profile else None,
+                               email=email, contact=contact,
+                               existing_status=existing.status if existing else None,
+                               eligible=bool(profile and contact and not existing)))
+        return result
+
+    def recover_legacy_pending_claims():
+        """Idempotent migration of submitted requests, never ownership grants."""
+        with app.app_context():
+            with session_factory.begin() as db:
+                rows = legacy_pending_claims(db, lock=True)
+                for row in rows:
+                    if not row["eligible"]:
+                        continue
+                    try:
+                        original_date = datetime.fromisoformat(str(row["requested_at"]))
+                    except (TypeError, ValueError):
+                        original_date = datetime.utcnow()
+                    if original_date.tzinfo is not None:
+                        from datetime import timezone
+                        original_date = original_date.astimezone(timezone.utc).replace(tzinfo=None)
+                    db.add(VaultProfileClaim(
+                        profile_href=row["profile_href"],
+                        claimant_hash=row["contact"].submitter_hash,
+                        masked_email=_mask_email(row["email"]),
+                        relationship="self",
+                        explanation="Recovered legacy account-link request #" + str(row["id"])
+                                    + "; originally submitted " + str(row["requested_at"])
+                                    + ". Verify identity and ownership before approval.",
+                        status="pending", created_at=original_date))
+                    app.logger.info("Recovered pending legacy profile-link request %s", row["id"])
+
+    app.extensions["recover_legacy_pending_claims"] = recover_legacy_pending_claims
 
     @app.get("/admin/profile-claims", endpoint="admin_profile_claims")
     def admin_claims():

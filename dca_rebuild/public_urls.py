@@ -103,7 +103,7 @@ def nominee_href(category, nominee, categories):
 
 def install_clean_public_urls(app, session_factory):
     """Register clean display routes without changing existing records or POSTs."""
-    from flask import abort, current_app, redirect, request, g
+    from flask import abort, current_app, redirect, request, g, url_for
     from dca_rebuild.archive_catalog import all_records
     from dca_rebuild.music_batch_catalog import combined_releases
     from dca_rebuild.music_public import full_date, music_duration
@@ -146,8 +146,16 @@ def install_clean_public_urls(app, session_factory):
                 target = person_href(record, all_records())
                 if target != path:
                     return redirect(target, code=301)
+        if path.endswith("/claim") and path.startswith(("/people/dancers/", "/dancers/", "/profiles/")):
+            from dca_rebuild.legacy_profile_routes import legacy_dancer_profile
+            legacy_path = path[:-len("/claim")]
+            if legacy_path.startswith("/profiles/"):
+                legacy_path = "/dancers/" + legacy_path[len("/profiles/"):]
+            profile = legacy_dancer_profile(legacy_path, session_factory)
+            if profile:
+                return redirect(url_for("vault_profile_claim", profile=profile["href"]), code=302)
         if path.startswith(("/people/dancers/", "/dancers/")):
-            from dca_rebuild.legacy_profile_routes import legacy_dancer_destination
+            from dca_rebuild.legacy_profile_routes import legacy_dancer_destination, legacy_dancer_profile
             destination = legacy_dancer_destination(path)
             if destination and destination.startswith("/archive/records/"):
                 slug = destination[len("/archive/records/"):]
@@ -156,6 +164,9 @@ def install_clean_public_urls(app, session_factory):
                     target = person_href(record, all_records())
                     if target != destination:
                         return redirect(target, code=301)
+            profile = legacy_dancer_profile(path, session_factory)
+            if profile and profile["href"] != path:
+                return redirect(profile["href"], code=301)
         if path.startswith(("/litefeet-music/release/", "/litefeet-music/catalog/")):
             row = next((r for r in releases() if r["record_href"] == path), None)
             if row:
