@@ -9,6 +9,7 @@ from flask import abort, flash, redirect, render_template, request, url_for, ses
 from itsdangerous import URLSafeSerializer, BadSignature
 from sqlalchemy import Column, Integer, String, Text, DateTime, text
 from dca_rebuild.models import Base
+from dca_rebuild.dca_outreach import nomination_only_emails
 
 class VaultCampaign(Base):
     __tablename__ = "vault_email_campaigns"
@@ -66,9 +67,23 @@ def install_campaigns(app, ns, admin_required, token, require_token):
         known.update(db.execute(text(sql)).scalars())
         known = {x.strip().lower() for x in known if isinstance(x,str)}
         return sorted({x.strip().lower() for x in values if isinstance(x,str) and len(x)<=255 and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x.strip())} & known - blocked)
-    def selection(db, key):
+    def selection_data(db, key):
         record=db.get(VaultCampaignSelection,key) if key else None
-        return clean_selection(db,json.loads(record.emails_json)) if record else []
+        payload=json.loads(record.emails_json) if record else []
+        # Existing campaign selections are plain email lists.
+        if isinstance(payload,dict):
+            return payload.get("emails",[]), payload.get("cohort")
+        return payload, None
+    def selection(db, key):
+        values, cohort=selection_data(db,key)
+        recipients=clean_selection(db,values) if values else []
+        if cohort=="nomination_only":
+            allowed=nomination_only_emails(db)
+            recipients=[email for email in recipients if email in allowed]
+        return recipients
+    def save_selection(db,key,recipients,cohort=None):
+        payload={"emails":recipients,"cohort":cohort} if cohort else recipients
+        db.merge(VaultCampaignSelection(key=key,emails_json=json.dumps(payload)))
     @app.post("/admin/communications/campaigns/selection", endpoint="admin_vault_campaign_selection")
     @admin_required
     def select_recipients():
@@ -76,8 +91,17 @@ def install_campaigns(app, ns, admin_required, token, require_token):
         try: values=json.loads(request.form.get("recipients","[]"))
         except ValueError: abort(400)
         invite = request.form.get("intent") == "claim_invite"
+        participation=request.form.get("participation","all")
+        if participation not in ("all","nomination_only"): abort(400)
+        cohort="nomination_only" if participation=="nomination_only" else None
         with ns["SessionLocal"].begin() as db:
             recipients=clean_selection(db,values)
+            if cohort:
+                allowed=nomination_only_emails(db)
+                before=len(recipients)
+                recipients=[email for email in recipients if email in allowed]
+                if len(recipients)!=before:
+                    flash("Contacts who have since voted were removed from your selection.","admin")
             if invite and (not isinstance(values, list) or len(values) != 1 or len(recipients) != 1):
                 flash("Select one eligible contact for a profile claim invitation.", "admin")
                 return redirect(url_for("admin_vault_communications"), code=303)
@@ -86,7 +110,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                 return redirect(url_for("admin_vault_communications"),code=303)
             key=session.get("vault_campaign_selection") or secrets.token_hex(24)
             session["vault_campaign_selection"]=key
-            db.merge(VaultCampaignSelection(key=key,emails_json=json.dumps(recipients)))
+            save_selection(db,key,recipients,cohort)
         return redirect(url_for("admin_vault_campaigns", **({"claim_invite":1} if invite else {})),code=303)
 
     @app.post("/admin/communications/campaigns/profile-claim-invite", endpoint="admin_vault_claim_invite")
@@ -192,9 +216,11 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                 db.flush()
                 item_id=item.id
                 if audience=="selected":
-                    recipients=eligible(db,"selected",item_id if edit_id else None)
+                    source_key="campaign-"+str(item_id) if edit_id else session.get("vault_campaign_selection")
+                    recipients=selection(db,source_key)
                     if not recipients: abort(400)
-                    db.merge(VaultCampaignSelection(key="campaign-"+str(item_id),emails_json=json.dumps(recipients)))
+                    _, cohort=selection_data(db,source_key)
+                    save_selection(db,"campaign-"+str(item_id),recipients,cohort)
             return redirect(url_for("admin_vault_campaigns",edit=item_id),code=303)
         edit_id=request.args.get("edit",type=int)
         page=max(1,request.args.get("page",1,type=int))
@@ -208,6 +234,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
             invite_mode = request.args.get("claim_invite") == "1" and not selected
             invite_recipient = selection(db, session.get("vault_campaign_selection")) if invite_mode else []
             recipients=eligible(db,selected.audience if selected else "selected",selected.id if selected else None)
+            _, selected_cohort=selection_data(db,"campaign-"+str(selected.id) if selected and selected.audience=="selected" else session.get("vault_campaign_selection") if not selected else None)
             audiences={a:len(eligible(db,a)) for a in ("all","historical")}
             audiences["selected"]=len(eligible(db,"selected",selected.id if selected and selected.audience=="selected" else None))
         profile_choices = []
@@ -218,7 +245,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                 owned = {row[0] for row in db.query(VaultProfileWallOwner.profile_href).filter_by(revoked_at=None).all()}
             profile_choices = [entry for entry in profile_index(ns["SessionLocal"]).published_profiles()
                                if entry["href"] not in owned]
-        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,claim_invitation=claim_invitation,invite_mode=invite_mode,invite_recipient=invite_recipient,profile_choices=profile_choices,audiences=audiences,csrf_token=token(),configured=configured(),sender_ready=bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip()),postal_ready=bool(os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip()),page=page,pages=pages)
+        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,claim_invitation=claim_invitation,invite_mode=invite_mode,invite_recipient=invite_recipient,profile_choices=profile_choices,selected_cohort=selected_cohort,audiences=audiences,csrf_token=token(),configured=configured(),sender_ready=bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip()),postal_ready=bool(os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip()),page=page,pages=pages)
     @app.post("/admin/communications/campaigns/<int:campaign_id>/action",endpoint="admin_vault_campaign_action")
     @admin_required
     def action(campaign_id):
