@@ -19,59 +19,21 @@
     const u = local(value, base);
     return u && paths.has(u.pathname) ? u : null;
   }
+  // Account is a separate utility. Opening navigation never opens authentication.
   function placeEntry() {
-    const nav = document.querySelector(".lfv-shell-actions") || document.querySelector(".awards-global-nav");
-    if (nav) nav.appendChild(entry);
-    else { entry.style.position = "fixed"; entry.style.top = "12px"; entry.style.right = "12px"; entry.style.zIndex = "80"; }
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", placeEntry);
-  else placeEntry();
-  const dismissKey = "vault-login-dismissed-v1";
-  let dismissed = false;
-  try { dismissed = sessionStorage.getItem(dismissKey) === "1"; } catch (_) {}
-  function reveal() {
-    const panel = document.getElementById("lfv-menu-panel");
-    const top = panel && panel.querySelector(".lfv-menu-top");
-    if (top && dialog.parentElement !== panel) top.after(dialog);
-    dialog.inert = false;
-    if (!dialog.open) dialog.show();
-  }
-  function show() {
-    const panel = document.getElementById("lfv-menu-panel");
-    if (panel && panel.hidden) {
-      const opener = document.querySelector(".lfv-menu-open");
-      if (opener) opener.click();
+    const footer = document.querySelector('.ledger-footer-bottom, .site-footer, .ledger-footer');
+    if (footer) footer.appendChild(entry);
+    else {
+      const utility = document.createElement('div');
+      utility.className = 'vault-account-utility';
+      document.body.appendChild(utility);
+      utility.appendChild(entry);
     }
-    reveal();
   }
-  function close() {
-    if (busy || !dialog.open) return;
-    dismissed = true;
-    try { sessionStorage.setItem(dismissKey, "1"); } catch (_) {}
-    dialog.close();
-  }
-  function bindMenu() {
-    const panel = document.getElementById("lfv-menu-panel");
-    if (!panel) return false;
-    placeEntry();
-    const observer = new MutationObserver(() => {
-      if (panel.hidden) {
-        if (dialog.open && dialog.parentElement === panel) dialog.close();
-      } else if (!wasVerified && !dismissed) reveal();
-    });
-    observer.observe(panel, {attributes:true, attributeFilter:["hidden"]});
-    if (!panel.hidden && !wasVerified && !dismissed) reveal();
-    return true;
-  }
-  function startMenuIntegration() {
-    if (bindMenu()) return;
-    const observer = new MutationObserver(() => {
-      if (bindMenu()) observer.disconnect();
-    });
-    observer.observe(document.body, {childList:true});
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startMenuIntegration);
-  else startMenuIntegration();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', placeEntry);
+  else placeEntry();
+  function show() { if (!dialog.open) dialog.show(); }
+  function close() { if (!busy && dialog.open) dialog.close(); }
   function message(text) { feedback.textContent = text || ""; feedback.hidden = !text; }
   function timezone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; }
