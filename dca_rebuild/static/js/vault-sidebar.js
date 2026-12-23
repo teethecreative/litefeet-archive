@@ -32,6 +32,13 @@
     if (admin) {
       const logout = admin.querySelector('form[action]');
       if (logout) tools.append(logout);
+      admin.querySelectorAll('.ledger-admin-nav__links a[href]').forEach(link => {
+        const u = new URL(link.href, location.href);
+        if (u.pathname === location.pathname && u.search === location.search && (!u.hash || u.hash === location.hash)) {
+          link.setAttribute('aria-current', 'page');
+          const group = link.closest('details'); if (group) group.open = true;
+        }
+      });
       links.append(admin);
       if (publicNav) { publicNav.hidden = true; publicNav.style.setProperty('display','none','important'); }
     } else if (Array.isArray(items) && items.length) {
