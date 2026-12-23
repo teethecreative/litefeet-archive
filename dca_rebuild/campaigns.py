@@ -35,7 +35,18 @@ class VaultCampaignSelection(Base):
     key = Column(String(80), primary_key=True)
     emails_json = Column(Text, nullable=False)
 
+class VaultProfileClaimInvite(Base):
+    """Private outreach association, never a verified ownership relationship."""
+    __tablename__ = "vault_profile_claim_invites"
+    campaign_id = Column(Integer, primary_key=True)
+    email = Column(String(255), nullable=False, index=True)
+    profile_href = Column(String(280), nullable=False, index=True)
+    profile_name = Column(String(255), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 def install_campaigns(app, ns, admin_required, token, require_token):
+    VaultProfileClaimInvite.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     VaultCampaign.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     VaultCampaignSelection.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     VaultCampaignDelivery.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
@@ -64,15 +75,54 @@ def install_campaigns(app, ns, admin_required, token, require_token):
         require_token()
         try: values=json.loads(request.form.get("recipients","[]"))
         except ValueError: abort(400)
+        invite = request.form.get("intent") == "claim_invite"
         with ns["SessionLocal"].begin() as db:
             recipients=clean_selection(db,values)
+            if invite and (not isinstance(values, list) or len(values) != 1 or len(recipients) != 1):
+                flash("Select one eligible contact for a profile claim invitation.", "admin")
+                return redirect(url_for("admin_vault_communications"), code=303)
             if not recipients:
                 flash("No eligible selected contacts.","admin")
                 return redirect(url_for("admin_vault_communications"),code=303)
             key=session.get("vault_campaign_selection") or secrets.token_hex(24)
             session["vault_campaign_selection"]=key
             db.merge(VaultCampaignSelection(key=key,emails_json=json.dumps(recipients)))
-        return redirect(url_for("admin_vault_campaigns"),code=303)
+        return redirect(url_for("admin_vault_campaigns", **({"claim_invite":1} if invite else {})),code=303)
+
+    @app.post("/admin/communications/campaigns/profile-claim-invite", endpoint="admin_vault_claim_invite")
+    @admin_required
+    def create_claim_invite():
+        require_token()
+        from dca_rebuild.profile_wall import _profile_for_path, VaultProfileWallOwner
+        href = request.form.get("profile_href", "")
+        profile = _profile_for_path(href, ns["SessionLocal"])
+        if not profile:
+            abort(400, "Select an existing published profile.")
+        with ns["SessionLocal"].begin() as db:
+            recipients = selection(db, session.get("vault_campaign_selection"))
+            submitted = request.form.get("recipient", "").strip().lower()
+            if recipients != [submitted]:
+                abort(400, "The selected recipient changed. Choose the contact again.")
+            if db.query(VaultProfileWallOwner).filter_by(profile_href=href, revoked_at=None).first():
+                flash("This profile already has an approved owner.", "admin")
+                return redirect(url_for("admin_vault_campaigns", claim_invite=1), code=303)
+            link = "https://thelitefeetvault.com" + url_for("vault_profile_claim", profile=href)
+            subject = "Have You Claimed Your Profile?"
+            body = ("Hey " + profile["name"] + ",\n\n"
+                    "Your profile is listed in The LiteFeet Vault! Have you claimed it yet? "
+                    "You can request ownership to manage your profile and share updates with the community.\n\n"
+                    "Claim your profile here: " + link + "\n\n"
+                    "Verify your email and submit your request for administrator review. "
+                    "If this is not your profile or you have already submitted a claim, please disregard this message.")
+            campaign = VaultCampaign(subject=subject, body=body, audience="selected", status="draft")
+            db.add(campaign)
+            db.flush()
+            campaign_id = campaign.id
+            db.add(VaultProfileClaimInvite(campaign_id=campaign_id, email=submitted,
+                                           profile_href=href, profile_name=profile["name"]))
+            db.merge(VaultCampaignSelection(key="campaign-"+str(campaign_id), emails_json=json.dumps([submitted])))
+        return redirect(url_for("admin_vault_campaigns", edit=campaign_id), code=303)
+
     def eligible(db, audience="all", campaign_id=None):
         if audience=="selected":
             return selection(db,"campaign-"+str(campaign_id) if campaign_id else session.get("vault_campaign_selection"))
@@ -126,6 +176,15 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                 if edit_id:
                     item=db.query(VaultCampaign).filter_by(id=edit_id).with_for_update().first()
                     if not item or item.status!="draft": abort(400)
+                    invite = db.get(VaultProfileClaimInvite, edit_id)
+                    if invite:
+                        if audience != "selected":
+                            abort(400, "Profile invitations must stay attached to their selected recipient.")
+                        link = "https://thelitefeetvault.com" + url_for("vault_profile_claim", profile=invite.profile_href)
+                        if link not in body:
+                            body += "\n\nClaim your profile: " + link
+                        if len(body) > 12000:
+                            abort(400)
                     item.subject,item.body,item.audience=subject,body,audience
                 else:
                     item=VaultCampaign(subject=subject,body=body,audience=audience,status="draft")
@@ -145,10 +204,21 @@ def install_campaigns(app, ns, admin_required, token, require_token):
             page=min(page,pages)
             records=db.query(VaultCampaign).order_by(VaultCampaign.id.desc()).offset((page-1)*25).limit(25).all()
             selected=db.get(VaultCampaign,edit_id) if edit_id else None
+            claim_invitation = db.get(VaultProfileClaimInvite, edit_id) if edit_id else None
+            invite_mode = request.args.get("claim_invite") == "1" and not selected
+            invite_recipient = selection(db, session.get("vault_campaign_selection")) if invite_mode else []
             recipients=eligible(db,selected.audience if selected else "selected",selected.id if selected else None)
             audiences={a:len(eligible(db,a)) for a in ("all","historical")}
             audiences["selected"]=len(eligible(db,"selected",selected.id if selected and selected.audience=="selected" else None))
-        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,audiences=audiences,csrf_token=token(),configured=configured(),sender_ready=bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip()),postal_ready=bool(os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip()),page=page,pages=pages)
+        profile_choices = []
+        if invite_mode and len(invite_recipient) == 1:
+            from dca_rebuild.public_profiles import profile_index
+            from dca_rebuild.profile_wall import VaultProfileWallOwner
+            with ns["SessionLocal"]() as db:
+                owned = {row[0] for row in db.query(VaultProfileWallOwner.profile_href).filter_by(revoked_at=None).all()}
+            profile_choices = [entry for entry in profile_index(ns["SessionLocal"]).published_profiles()
+                               if entry["href"] not in owned]
+        return private_page("admin_campaigns.html",records=records,selected=selected,recipients=recipients,claim_invitation=claim_invitation,invite_mode=invite_mode,invite_recipient=invite_recipient,profile_choices=profile_choices,audiences=audiences,csrf_token=token(),configured=configured(),sender_ready=bool(os.getenv("RESEND_API_KEY","").strip() and os.getenv("RESEND_FROM_EMAIL","").strip()),postal_ready=bool(os.getenv("VAULT_CAMPAIGN_POSTAL_ADDRESS","").strip()),page=page,pages=pages)
     @app.post("/admin/communications/campaigns/<int:campaign_id>/action",endpoint="admin_vault_campaign_action")
     @admin_required
     def action(campaign_id):
@@ -162,6 +232,14 @@ def install_campaigns(app, ns, admin_required, token, require_token):
             if mode=="send":
                 if campaign.status!="draft" or request.form.get("confirm")!="SEND": abort(400)
                 recipients=eligible(db,campaign.audience,campaign.id)
+                invite=db.get(VaultProfileClaimInvite,campaign_id)
+                if invite:
+                    from dca_rebuild.profile_wall import VaultProfileWallOwner, _profile_for_path
+                    if (recipients != [invite.email] or campaign.audience != "selected"
+                        or not _profile_for_path(invite.profile_href, ns["SessionLocal"])
+                        or db.query(VaultProfileWallOwner).filter_by(profile_href=invite.profile_href, revoked_at=None).first()):
+                        flash("Invitation blocked: the profile or recipient is no longer eligible.", "admin")
+                        return redirect(url_for("admin_vault_campaigns",edit=campaign_id),code=303)
                 if not configured() or not recipients or request.form.get("expected_count",type=int)!=len(recipients):
                     flash("Sending blocked: configuration, recipient count or eligibility changed. Review again.","admin")
                     return redirect(url_for("admin_vault_campaigns",edit=campaign_id),code=303)
