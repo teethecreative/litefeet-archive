@@ -42,3 +42,30 @@ def legacy_dancer_destination(path):
     if not match:
         return None
     return preserved_profile_redirects().get(match.group(1))
+
+
+def legacy_dancer_profile(path, session_factory):
+    """Resolve a preserved slug or numeric ID to one already-public person.
+
+    Recovery rows are never published here. Require a unique exact identity
+    and an existing public profile, including award-derived public profiles.
+    """
+    if not isinstance(path, str):
+        return None
+    match = re.fullmatch(r"/(?:people/dancers|dancers)/([a-z0-9-]+)", path.casefold())
+    if not match:
+        return None
+    key = match.group(1)
+    candidates = [row for row in recovery_candidates()
+                  if str(row["source_id"]) == key or row["legacy_slug"].casefold() == key]
+    if len(candidates) != 1:
+        return None
+    source = candidates[0]
+    name_key = _identity_key(source["name"])
+    if sum(_identity_key(row["name"]) == name_key for row in recovery_candidates()) != 1:
+        return None
+    from dca_rebuild.public_profiles import profile_index
+    profile = profile_index(session_factory).by_name(source["name"])
+    if not profile or profile["is_team"] or _identity_key(profile["name"]) != name_key:
+        return None
+    return profile
