@@ -239,3 +239,25 @@ html body .lfv-sidebar #vault-account-entry:hover { color:#f5d577!important; }
 html.lfv-sidebar-active :is(button,a,summary,input,select,textarea):focus-visible {outline:2px solid #527bb4;outline-offset:3px}
 html.lfv-sidebar-active [hidden] {display:none!important}
 @media(prefers-reduced-motion:reduce) {.lfv-sidebar{transition:none!important}}
+
+/* Legacy sitewide and page-specific hero rules carry higher specificity.
+   Keep introductions on the Archive canvas rather than dark text on navy. */
+html.lfv-sidebar-active.lfv-sitewide body main > :is(header:not(.lfv-shell),.lfwr-hero,.lfv-profile-header),
+html.lfv-sidebar-active body main:is(#dca-ballot,#litefeet-awards,#main-content,.lfv-music-page) > :is(.lf-ballot-header,.lfa-hero,.lfv-music-header,.lfwr-hero) {
+  background:transparent!important; background-color:transparent!important; background-image:none!important;
+  color:var(--vault-ink)!important; border:0!important;
+  border-top:3px solid var(--vault-gold)!important; border-bottom:4px solid var(--vault-gold)!important;
+  border-radius:0!important; box-shadow:none!important; min-height:0!important;
+  padding:18px 0!important; margin:0 0 24px!important;
+}
+html.lfv-sidebar-active.lfv-sitewide body main > :is(header:not(.lfv-shell),.lfwr-hero,.lfv-profile-header) h1,
+html.lfv-sidebar-active body main:is(#dca-ballot,#litefeet-awards,#main-content,.lfv-music-page) > :is(.lf-ballot-header,.lfa-hero,.lfv-music-header,.lfwr-hero) h1 {
+  color:var(--vault-ink)!important; text-transform:uppercase!important;
+  font-weight:800!important; letter-spacing:-.025em!important; line-height:1.08!important;
+}
+html.lfv-sidebar-active body main:is(#dca-ballot,#litefeet-awards,#main-content,.lfv-music-page) > :is(.lf-ballot-header,.lfa-hero,.lfv-music-header,.lfwr-hero) :is(p,.lfwr-facts,.lfwr-facts strong,.lfwr-facts span,.lfwr-text-link,.lfa-crumb a) {
+  color:var(--vault-ink)!important; opacity:1!important;
+}
+html.lfv-sidebar-active body main#main-content > .lfwr-hero .lfwr-facts > * {
+  background:var(--vault-surface)!important; color:var(--vault-ink)!important; border-color:var(--vault-line)!important;
+}
