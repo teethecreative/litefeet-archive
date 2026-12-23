@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your calendar birthday | The LiteFeet Vault</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-calendar-pages.css') }}">
+</head>
+<body>
+{% include "_navigation.html" %}
+<main class="lfv-calendar-full lfv-calendar-detail lfv3-wrap">
+<nav class="lfv-calendar-detail-back"><a href="{{ url_for('legacy_calendar') }}">← Back to calendar</a></nav>
+<header class="lfv-calendar-full-header"><p class="lfv3-eyebrow">COMMUNITY CALENDAR</p><h1>Your birthday</h1></header>
+<section class="lfv-calendar-detail-panel">
+<p>Choose a public name and birthday. Your name and month and day will appear on the public calendar every year. We do not ask for your birth year.</p>
+<form method="post" class="lfv-birthday-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="birthday-name">Public name</label>
+<input id="birthday-name" name="display_name" maxlength="80" value="{{ birthday.name or '' }}" required>
+<label for="birthday-month">Month</label>
+<select id="birthday-month" name="month" required>
+<option value="">Choose month</option>
+{% for number, name in [(1,'January'),(2,'February'),(3,'March'),(4,'April'),(5,'May'),(6,'June'),(7,'July'),(8,'August'),(9,'September'),(10,'October'),(11,'November'),(12,'December')] %}
+<option value="{{ number }}"{% if birthday.month == number %} selected{% endif %}>{{ name }}</option>
+{% endfor %}
+</select>
+<label for="birthday-day">Day</label>
+<select id="birthday-day" name="day" required>
+<option value="">Choose day</option>
+{% for number in range(1,32) %}<option value="{{ number }}"{% if birthday.day == number %} selected{% endif %}>{{ number }}</option>{% endfor %}
+</select>
+<p>February 29 appears in leap years only.</p>
+<label><input type="checkbox" name="consent" value="yes" required> I want this birthday displayed publicly.</label>
+<button type="submit" name="action" value="save" class="lfv-primary-cta">Save birthday</button>
+</form>
+{% if birthday.name %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button type="submit" name="action" value="remove">Remove my birthday</button></form>
+{% endif %}
+</section>
+</main>
+{% include "_footer.html" %}
+<script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script>
+</body></html>

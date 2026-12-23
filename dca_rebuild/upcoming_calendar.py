@@ -10,6 +10,7 @@ from pathlib import Path
 import json
 import re
 
+from dca_rebuild.calendar_holidays import holidays_near
 from dca_rebuild.archive_catalog import all_records
 from dca_rebuild.models import VaultGatheringSubmission, VaultGatheringOccurrenceOverride
 
@@ -255,8 +256,17 @@ def upcoming_calendar(today=None, session_factory=None, window_days=30):
                                 organizer=item.get("host") or "", notice=item.get("notice") or "",
                                 virtual=False,
                                 recurrence=_recurrence_label("weekly", recurrence_days),
+                                recurrence_rule="weekly",
                                 series_start="", series_end=""))
     for entry in entries:
+        if entry.get("recurrence_rule") == "weekly":
+            nearby = holidays_near(date.fromisoformat(entry["date"]))
+            if nearby:
+                entry["holiday_notice"] = (
+                    "Holiday scheduling may affect this session. Check the organizer’s Instagram "
+                    "or contact the organizer to confirm the schedule before attending."
+                )
+                entry["nearby_holidays"] = [h["name"] for h in nearby]
         entry["display_date"] = date.fromisoformat(entry["date"]).strftime("%B %-d, %Y")
         entry["category_label"] = CATEGORY_NAMES.get(entry.get("category"), "Event")
         if entry.get("series_end") and entry.get("recurrence_rule") == "none":
