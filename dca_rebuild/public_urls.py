@@ -146,6 +146,14 @@ def install_clean_public_urls(app, session_factory):
                 target = person_href(record, all_records())
                 if target != path:
                     return redirect(target, code=301)
+        if path.endswith("/claim") and path.startswith(("/people/dancers/", "/dancers/", "/profiles/")):
+            from dca_rebuild.legacy_profile_routes import legacy_dancer_profile
+            legacy_path = path[:-len("/claim")]
+            if legacy_path.startswith("/profiles/"):
+                legacy_path = "/dancers/" + legacy_path[len("/profiles/"):]
+            profile = legacy_dancer_profile(legacy_path, session_factory)
+            if profile:
+                return redirect(url_for("vault_profile_claim", profile=profile["href"]), code=302)
         if path.startswith(("/people/dancers/", "/dancers/")):
             from dca_rebuild.legacy_profile_routes import legacy_dancer_destination, legacy_dancer_profile
             destination = legacy_dancer_destination(path)
