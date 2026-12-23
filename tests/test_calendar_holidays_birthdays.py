@@ -13,7 +13,7 @@ def test_federal_dates_and_cross_year_observance():
     assert any(h['date'] == date(2027, 12, 31) and h['observed'] and 'New Year' in h['name'] for h in holidays)
     assert any(h['date'] == date(2027, 6, 19) and not h['observed'] and 'Juneteenth' in h['name'] for h in holidays)
     assert any(h['date'] == date(2027, 3, 28) and h['kind'] == 'US observance' for h in holidays)
-    assert any('New Year' in h['name'] for h in holidays_near(date(2028, 1, 2)))
+    assert any('New Year' in h['name'] for h in holidays_near(date(2027, 12, 26)))
 
 
 def test_weekly_session_notice_only_near_holiday(database):
@@ -56,3 +56,13 @@ def test_calendar_and_session_detail_show_holiday_notice(website):
     assert detail.status_code in (200, 301)
     detail = client.get('/calendar/events/2027-11-24/let-s-lab-at-the-arc', follow_redirects=True)
     assert 'contact the organizer' in detail.get_data(as_text=True)
+
+
+def test_holiday_notice_window_is_seven_days_before_through_holiday():
+    def thanksgiving_on(day):
+        return any(h['name'] == 'Thanksgiving Day' for h in holidays_near(day))
+
+    assert not thanksgiving_on(date(2027, 11, 17))
+    assert thanksgiving_on(date(2027, 11, 18))
+    assert thanksgiving_on(date(2027, 11, 25))
+    assert not thanksgiving_on(date(2027, 11, 26))

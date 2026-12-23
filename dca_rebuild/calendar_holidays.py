@@ -64,10 +64,10 @@ def us_holidays(year):
     return sorted(result, key=lambda h: (h['date'], h['kind'], h['name']))
 
 
-def holidays_near(day, radius=2):
-    """Return holidays within the requested number of calendar days."""
+def holidays_near(day, days_ahead=7):
+    """Return holidays on the day or within the following seven days."""
     if not 2 <= day.year <= 9998:
         return []
-    start, end = day - timedelta(days=radius), day + timedelta(days=radius)
+    start, end = day, day + timedelta(days=days_ahead)
     years = range(max(2, start.year), min(9998, end.year) + 1)
     return [h for year in years for h in us_holidays(year) if start <= h['date'] <= end]
