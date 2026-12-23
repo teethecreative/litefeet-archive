@@ -9,6 +9,7 @@
 <form method="get" class="lfv-admin-workspace-filters">
 <label>Search <input name="q" value="{{ q }}" placeholder="Name, email, team or source"></label>
 <label>Subscription <select name="status">{% for value,label in [('all','All contacts'),('subscribed','Subscribed'),('unknown','No recorded opt-in'),('suppressed','Suppressed'),('outreach','Historical Vault & DCA Community')] %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>DCA participation <select name="participation"><option value="all"{% if participation == 'all' %} selected{% endif %}>All contacts</option><option value="nomination_only"{% if participation == 'nomination_only' %} selected{% endif %}>Nominated, not voted ({{ nomination_only_count }})</option></select></label>
 {% for field, label, selected in [('location','Location',location),('team','Team',team)] %}<label>{{ label }} <select name="{{ field }}"><option value="">All</option>{% for value,count in demographic_counts[field] %}{% if value != 'Not recorded' %}<option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ value }}</option>{% endif %}{% endfor %}</select></label>{% endfor %}
 <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="direction" value="{{ direction }}">
 <button type="submit">Apply filters</button><a href="{{ url_for('admin_vault_communications') }}">Reset</a>
@@ -17,14 +18,14 @@
 <fieldset><legend>Table columns</legend>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<label><input type="checkbox" data-comm-toggle="{{ field }}" checked> {{ label }}</label>{% endfor %}</fieldset>
 <fieldset><legend>Dashboard sections</legend><label><input type="checkbox" data-comm-toggle="summary" checked> Summary counts</label><label><input type="checkbox" data-comm-toggle="demographics" checked> Audience demographics</label></fieldset>
 <button type="button" id="comm-view-reset">Show all</button></div></details>
-<form id="comm-recipient-form" method="post" action="/admin/communications/campaigns/selection" class="lfv-admin-workspace-filters"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="recipients" id="comm-selected-json"><button type="button" id="comm-select-matching">Select all matching</button><button type="button" id="comm-clear-selection">Clear selection</button><strong id="comm-selected-count" aria-live="polite">0 selected</strong><button type="submit" id="comm-compose" disabled>Compose email</button><button type="submit" name="intent" value="claim_invite" id="comm-claim-invite" disabled>Have You Claimed Your Profile?</button></form>
+<form id="comm-recipient-form" method="post" action="/admin/communications/campaigns/selection" class="lfv-admin-workspace-filters"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="recipients" id="comm-selected-json"><input type="hidden" name="participation" value="{{ participation }}"><button type="button" id="comm-select-matching">Select all matching</button><button type="button" id="comm-clear-selection">Clear selection</button><strong id="comm-selected-count" aria-live="polite">0 selected</strong><button type="submit" id="comm-compose" disabled>Compose email</button><button type="submit" name="intent" value="claim_invite" id="comm-claim-invite" disabled>Have You Claimed Your Profile?</button></form>
 <script type="application/json" id="comm-matching-emails">{{ matching_emails|tojson }}</script>
-<p class="lfv-admin-workspace-count">{{ total }} matching contacts · Page {{ page }} of {{ pages }}</p>
-<div class="lfv-admin-table-wrap comm-scroll"><table class="lfv-admin-review-table comm-table"><thead><tr><th scope="col"><input type="checkbox" id="comm-select-page" aria-label="Select this page"></th>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<th scope="col" data-comm-column="{{ field }}"{% if sort == field %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}><a href="{{ url_for('admin_vault_communications',q=q,status=status,location=location,team=team,sort=field,direction='desc' if sort == field and direction == 'asc' else 'asc') }}">{{ label }} {{ '↑' if sort == field and direction == 'asc' else '↓' if sort == field else '↕' }}</a></th>{% endfor %}</tr></thead><tbody>
+<p class="lfv-admin-workspace-count">{{ total }} matching contacts · Page {{ page }} of {{ pages }}{% if participation == 'nomination_only' %} · 2026 nomination participants with no final ballot · {{ matching_emails|length }} eligible contacts{% endif %}</p>
+<div class="lfv-admin-table-wrap comm-scroll"><table class="lfv-admin-review-table comm-table"><thead><tr><th scope="col"><input type="checkbox" id="comm-select-page" aria-label="Select this page"></th>{% for field,label in [('first_name','First name'),('last_name','Last name'),('dance_name','Dance name'),('email','Email'),('location','Location'),('team','Team'),('sources','Sources'),('verified','Verification'),('subscribed','Subscription')] %}<th scope="col" data-comm-column="{{ field }}"{% if sort == field %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}><a href="{{ url_for('admin_vault_communications',q=q,status=status,participation=participation,location=location,team=team,sort=field,direction='desc' if sort == field and direction == 'asc' else 'asc') }}">{{ label }} {{ '↑' if sort == field and direction == 'asc' else '↓' if sort == field else '↕' }}</a></th>{% endfor %}</tr></thead><tbody>
 {% for row in rows %}<tr><td><input type="checkbox" class="comm-recipient" value="{{ row.email }}" aria-label="Select {{ row.email }}" {% if row.suppressed %}disabled title="Suppressed contact"{% endif %}></td>{% for field in ['first_name','last_name','dance_name','email','location','team','sources'] %}<td data-comm-column="{{ field }}">{{ row[field] or '—' }}</td>{% endfor %}<td data-comm-column="verified">{{ 'Completed' if row.verified else 'Not confirmed' }}</td><td data-comm-column="subscribed">{{ 'Suppressed' if row.suppressed else 'Subscribed' if row.subscribed else 'No recorded opt-in' }}</td></tr>
 {% else %}<tr><td colspan="10" id="comm-empty">No matching contacts.</td></tr>{% endfor %}
 </tbody></table></div>
-<nav class="lfv-admin-workspace-pagination" aria-label="Contact pages">{% if page > 1 %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, location=location, team=team, sort=sort, direction=direction, page=page+1) }}">Next</a>{% endif %}</nav></section>
+<nav class="lfv-admin-workspace-pagination" aria-label="Contact pages">{% if page > 1 %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, participation=participation, location=location, team=team, sort=sort, direction=direction, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('admin_vault_communications', q=q, status=status, participation=participation, location=location, team=team, sort=sort, direction=direction, page=page+1) }}">Next</a>{% endif %}</nav></section>
 <section class="lfv-admin-workspace-section" id="comm-demographics"><h2>Audience demographics</h2><p>Recorded contact attributes only. Missing information is not inferred. Counts cover the full directory, including suppressed contacts.</p><div class="comm-stats">{% for field,label in [('location','Location'),('team','Team affiliation')] %}<div><h3>{{ label }}</h3>{% for value,count in demographic_counts[field] %}<p>{{ value }} · {{ count }}</p>{% endfor %}</div>{% endfor %}</div></section>
 <p><small>Historical contacts were checked against available delivery failure notices; delivery is not guaranteed. Use Email campaigns to compose and send to eligible subscribers. Select contacts for a campaign; unsubscribed and bounced addresses are excluded. Verification reflects retained, completed code records, not all historical verification activity.</small></p>
 <style>
@@ -72,13 +73,15 @@ body.ledger-admin .comm-directory .comm-table [hidden],#comm-summary[hidden],#co
 </script>
 <script>
 (function(){
- const key='lfv-campaign-selected-v1';
+ const nominationOnly={{ (participation == 'nomination_only')|tojson }};
+ const key='lfv-campaign-selected-v1'+(nominationOnly?'-nomination-only':'');
  const boxes=Array.from(document.querySelectorAll('.comm-recipient:not(:disabled)'));
  const page=document.getElementById('comm-select-page');
  const form=document.getElementById('comm-recipient-form');
  const matching=JSON.parse(document.getElementById('comm-matching-emails').textContent);
  let selected=new Set();
  try{selected=new Set(JSON.parse(sessionStorage.getItem(key)||'[]'));}catch(_){}
+ if(nominationOnly){const allowed=new Set(matching);selected=new Set(Array.from(selected).filter(e=>allowed.has(e)));}
  function sync(){
   boxes.forEach(b=>b.checked=selected.has(b.value));
   page.checked=boxes.length>0&&boxes.every(b=>b.checked);
@@ -91,7 +94,7 @@ body.ledger-admin .comm-directory .comm-table [hidden],#comm-summary[hidden],#co
  }
  boxes.forEach(b=>b.addEventListener('change',()=>{if(b.checked)selected.add(b.value);else selected.delete(b.value);sync();}));
  page.addEventListener('change',()=>{boxes.forEach(b=>{if(page.checked)selected.add(b.value);else selected.delete(b.value);});sync();});
- document.getElementById('comm-select-matching').addEventListener('click',()=>{matching.forEach(e=>selected.add(e));sync();});
+ document.getElementById('comm-select-matching').addEventListener('click',()=>{if(nominationOnly)selected.clear();matching.forEach(e=>selected.add(e));sync();});
  document.getElementById('comm-clear-selection').addEventListener('click',()=>{selected.clear();sync();});
  form.addEventListener('submit',sync);sync();
 })();
