@@ -1,193 +1,59 @@
-
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visitor Directory | The LiteFeet Vault</title>
-<script>
-(function () {
-    const theme = localStorage.getItem("litefeet-ledger-theme");
-    document.documentElement.dataset.theme =
-        theme === "dark" ? "dark" : "light";
-})();
-</script>
-<link rel="stylesheet"
-href="{{ url_for('static', filename='css/dca.css') }}">
-    <!-- LITEFEET_SHELLTOE_FAVICON_2026 -->
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png', v='20261102') }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png', v='20261102') }}">
-    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v='20261102') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png', v='20261102') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}"> <!-- LFV_SITEWIDE_V1 -->
-  <!-- LFV_EDITORIAL_V2_20261102 -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/lfv-editorial-v2.css') }}">
-<style>.visitor-directory-scroll{max-height:480px;overflow:auto!important;position:relative}.visitor-directory-scroll table{min-width:800px}.visitor-directory-scroll thead th{position:sticky;top:0;z-index:1;background:var(--surface,#fff)!important;color:var(--text,#09152a)!important}.visitor-directory-scroll td{padding:10px!important}.visitor-directory-scroll td:first-child{min-width:175px;overflow-wrap:anywhere}.visitor-directory-scroll .visitor-email{display:inline!important;padding:0!important;background:none!important;color:inherit!important;text-transform:none!important;text-decoration:underline!important}.visitor-directory-scroll td:last-child a{white-space:nowrap!important}.analytics-pagination{margin-top:12px}</style>
-</head>
-<body class="ledger-admin">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Activity | The LiteFeet Vault</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-workspace.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-activity-compact.css') }}">
+</head><body class="ledger-admin">
 {% include "_admin_navigation.html" %}
-
-<main class="admin-control-room ledger-analytics">
-<header class="admin-control-room__header">
-    <div class="label">THE LITEFEET VAULT · ANALYTICS</div>
-    <h1>Visitor Directory</h1>
-    <p class="lead">
-        Search and explore recorded browser-session activity.
-    </p>
-    <p>
-        <a href="{{ url_for(
-            'admin_analytics',
-            period='custom',
-            start=date_scope.start_day.isoformat(),
-            end=date_scope.end_day.isoformat(), traffic=traffic
-        ) if date_scope else url_for('admin_analytics', traffic=traffic) }}">
-            ← ANALYTICS OVERVIEW
-        </a>
-    </p>
-</header>
-
-<section class="admin-module-section">
-    <div class="admin-section-heading">
-        <div class="label">01 · SESSION RECORDS</div>
-        <h2>EXPLORE VISITORS</h2>
-        <p>
-            {{ total }} matching sessions.
-            Verified emails are displayed when the visitor has consented to linking their browser activity. Other sessions remain anonymous.
-        </p>
-    </div>
-
-    {% if date_scope %}
-    <p class="analytics-period-label">
-        {{ date_scope.start_day.strftime('%m-%d-%Y') }} —
-        {{ date_scope.end_day.strftime('%m-%d-%Y') }} · NEW YORK TIME
-        <a href="{{ url_for('admin_analytics_visitors') }}">
-            CLEAR DATE FILTER
-        </a>
-    </p>
-    {% else %}
-    <p class="analytics-period-label">ALL RECORDED DATES</p>
-    {% endif %}
-
-    <form method="get" class="analytics-directory-filters">
-        {% if date_scope %}
-        <input type="hidden" name="start"
-               value="{{ date_scope.start_day.isoformat() }}">
-        <input type="hidden" name="end"
-               value="{{ date_scope.end_day.isoformat() }}">
-        {% endif %}
-        <label>
-            SEARCH EMAIL, SESSION OR PAGE
-            <input name="q" value="{{ search }}"
-                   placeholder="Email, session ID or page">
-        </label>
-        <label>
-            TRAFFIC TYPE
-            <select name="traffic">
-                {% for kind, label in [
-                    ('human', 'Likely human'),
-                    ('bot', 'Automated / crawlers'),
-                    ('internal', 'Internal / admin'),
-                    ('unclassified', 'Historical / unknown'),
-                    ('all', 'All recorded')
-                ] %}
-                <option value="{{ kind }}" {% if traffic == kind %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <label>
-            SORT BY
-            <select name="sort">
-                <option value="recent"
-                    {% if sort == 'recent' %}selected{% endif %}>
-                    MOST RECENT
-                </option>
-                <option value="views"
-                    {% if sort == 'views' %}selected{% endif %}>
-                    MOST PAGE VIEWS
-                </option>
-                <option value="visits"
-                    {% if sort == 'visits' %}selected{% endif %}>
-                    MOST VISITS
-                </option>
-            </select>
-        </label>
-        <label>
-            MINIMUM VIEWS
-            <input type="number" name="min_views"
-                   min="1" max="100000" value="{{ minimum }}">
-        </label>
-        <button type="submit">APPLY →</button>
-    </form>
-
-    <div class="analytics-table-wrap visitor-directory-scroll" tabindex="0" aria-label="Scrollable visitor directory">
-        <table class="analytics-table">
-            <thead>
-                <tr>
-                    <th>VISITOR / SESSION</th>
-                    <th>TYPE</th>
-                    <th>VIEWS</th>
-                    <th>VISITS</th>
-                    <th>FIRST SEEN · NY</th>
-                    <th>LAST SEEN · NY</th>
-                    <th>DETAILS</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for visitor in visitors %}
-                <tr>
-                    <td>{% if visitor.traffic_type == "human" and linked_emails.get(visitor.visitor_id) %}<a class="visitor-email" href="mailto:{{ linked_emails[visitor.visitor_id] }}">{{ linked_emails[visitor.visitor_id] }}</a><br>{% endif %}<code>{{ visitor.visitor_id[:12] }}…</code></td>
-                    <td>{{ visitor.traffic_type|upper }}</td>
-                    <td>{{ visitor.views }}</td>
-                    <td>{{ visitor.visits }}</td>
-                    <td>
-                        {{ visitor.first_seen.replace(
-                            tzinfo=utc_timezone
-                        ).astimezone(ny_timezone).strftime(
-                            '%m-%d-%Y · %I:%M %p'
-                        ) }}
-                    </td>
-                    <td>
-                        {{ visitor.last_seen.replace(
-                            tzinfo=utc_timezone
-                        ).astimezone(ny_timezone).strftime(
-                            '%m-%d-%Y · %I:%M %p'
-                        ) }}
-                    </td>
-                    <td>
-                        <a href="{{ url_for(
-                            'admin_analytics_visitor',
-                            visitor_id=visitor.visitor_id, traffic=visitor.traffic_type
-                        , start=date_scope.start_day.isoformat() if date_scope else None, end=date_scope.end_day.isoformat() if date_scope else None) }}">VIEW ACTIVITY →</a>
-                    </td>
-                </tr>
-            {% else %}
-                <tr>
-                    <td colspan="7">NO MATCHING SESSIONS</td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    <div class="analytics-pagination">
-        {% if page > 1 %}
-        <a href="{{ url_for(
-            'admin_analytics_visitors',
-            page=page-1, sort=sort, q=search,
-            min_views=minimum, traffic=traffic
-        , start=date_scope.start_day.isoformat() if date_scope else None, end=date_scope.end_day.isoformat() if date_scope else None) }}">← PREVIOUS</a>
-        {% endif %}
-        <span>PAGE {{ page }} OF {{ total_pages }}</span>
-        {% if page < total_pages %}
-        <a href="{{ url_for(
-            'admin_analytics_visitors',
-            page=page+1, sort=sort, q=search,
-            min_views=minimum, traffic=traffic
-        , start=date_scope.start_day.isoformat() if date_scope else None, end=date_scope.end_day.isoformat() if date_scope else None) }}">NEXT →</a>
-        {% endif %}
-    </div>
+<main id="analytics-activity" class="lfv-admin-workspace compact-activity">
+<header><p class="activity-eyebrow">Analytics</p><h1>User activity</h1>
+<p>Browsing, nominations and voting in one place.</p>
+<a class="activity-link" href="{{ url_for('admin_analytics', period='custom', start=date_scope.start_day.isoformat(), end=date_scope.end_day.isoformat(), traffic=traffic) if date_scope else url_for('admin_analytics',traffic=traffic) }}">← Analytics overview</a></header>
+{% set start = date_scope.start_day.isoformat() if date_scope else None %}
+{% set end = date_scope.end_day.isoformat() if date_scope else None %}
+<form method="get" class="activity-filters">
+  <label>Search<input name="q" value="{{ search }}" placeholder="Email, visitor ID or page"></label>
+  <label>Activity<select name="scope">
+    {% for value,label in [('all','All activity'),('visitors','Browsing'),('dca','DCA participants')] %}
+    <option value="{{ value }}" {% if scope==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>Traffic<select name="traffic">
+    {% for value,label in [('human','Likely human'),('internal','Admin'),('unclassified','Unknown'),('all','All non-bot')] %}
+    <option value="{{ value }}" {% if traffic==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>Sort<select name="sort">
+    {% for value,label in [('recent','Most recent'),('views','Most views'),('visits','Most visits'),('nominations','Most nominations'),('ballots','Most ballots')] %}
+    <option value="{{ value }}" {% if sort==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>From<input type="date" name="start" value="{{ start or '' }}"></label>
+  <label>Through<input type="date" name="end" value="{{ end or '' }}"></label>
+  {% if minimum %}<input type="hidden" name="min_views" value="{{ minimum }}">{% endif %}
+  <button class="activity-button" type="submit">Apply</button>
+  <a class="activity-link" href="{{ url_for('admin_analytics_visitors',scope=scope) }}">Clear filters</a>
+</form>
+<div class="activity-summary"><strong>{{ total }} records</strong><span>Dates in New York time</span></div>
+<section class="activity-panel" aria-label="User activity">
+<table class="activity-table">
+<thead><tr><th scope="col">Visitor / participant</th><th scope="col">Browsing</th><th scope="col">DCA activity</th><th scope="col">Last active</th><th scope="col">Details</th></tr></thead>
+<tbody>
+{% for row in visitors %}
+<tr>
+  <td data-label="Person"><strong>{% if row.kind=='person' %}{{ row.email or ('Participant ' ~ row.subject[:8]|upper) }}{% else %}Visitor {{ row.subject[:8]|upper }}{% endif %}</strong>
+  <small>{% if row.kind=='person' %}{% if row.views %}Consent-linked browsing{% else %}DCA participant{% endif %}{% else %}{{ {'human':'Anonymous browser','internal':'Admin','unclassified':'Unknown'}.get(row.traffic,'Browser') }}{% endif %}</small></td>
+  <td data-label="Browsing">{% if row.views %}{{ row.views }} views<small>{{ row.visits or 0 }} visits</small>{% else %}—{% endif %}</td>
+  <td data-label="DCA activity">{% if row.nominations or row.ballots %}{{ row.nominations or 0 }} nominations<small>{{ row.ballots or 0 }} ballots · {{ row.votes or 0 }} votes</small>{% else %}—{% endif %}</td>
+  <td data-label="Last active">{{ short_time(row.last_seen) }}</td>
+  <td data-label="Details"><a class="activity-link" href="{{ url_for('admin_analytics_participant',participant=row.subject,start=start,end=end) if row.kind=='person' else url_for('admin_analytics_visitor',visitor_id=row.subject,traffic=row.traffic,start=start,end=end) }}">View activity →</a></td>
+</tr>
+{% else %}<tr><td colspan="5">No matching activity.</td></tr>{% endfor %}
+</tbody></table>
 </section>
-</main>
-  <script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script> <!-- LFV_SITEWIDE_V1 -->
-</body>
-</html>
+<nav class="activity-pagination" aria-label="Activity pages">
+{% if page>1 %}<a class="activity-link" href="{{ url_for('admin_analytics_visitors',page=page-1,scope=scope,traffic=traffic,sort=sort,min_views=minimum,q=search,start=start,end=end) }}">← Previous</a>{% endif %}
+<span>Page {{ page }} of {{ total_pages }}</span>
+{% if page<total_pages %}<a class="activity-link" href="{{ url_for('admin_analytics_visitors',page=page+1,scope=scope,traffic=traffic,sort=sort,min_views=minimum,q=search,start=start,end=end) }}">Next →</a>{% endif %}
+</nav>
+<p class="activity-note">A participant is grouped by their DCA identity. Browser activity is connected to that identity only with explicit consent; other browsers remain anonymous. Counts include submitted selections, including invalidated votes for audit purposes.</p>
+</main><script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script></body></html>

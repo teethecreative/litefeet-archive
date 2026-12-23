@@ -11,6 +11,7 @@ def test_agent_classification_is_explicit_and_conservative():
     assert classify_traffic("facebookexternalhit/1.1") == ("bot", "Meta link preview")
     assert classify_traffic("Googlebot/2.1") == ("bot", "Googlebot")
     assert classify_traffic("python-requests/2.32") == ("bot", "Other automated")
+    assert classify_traffic("ExampleBot") == ("bot", "Other automated")
     assert classify_traffic("Mozilla/5.0 (Macintosh) Chrome/145") == (
         "human", "Likely human browser"
     )
@@ -20,7 +21,7 @@ def test_agent_classification_is_explicit_and_conservative():
     )
 
 
-def test_crawlers_are_aggregated_and_humans_are_counted_separately(website, database):
+def test_crawlers_are_not_retained_and_humans_are_counted_separately(website, database):
     from dca_rebuild.app import record_ledger_page_view
 
     website.after_request(record_ledger_page_view)
@@ -41,14 +42,14 @@ def test_crawlers_are_aggregated_and_humans_are_counted_separately(website, data
         assert [row.traffic_type for row in views] == ["human", "internal"]
         assert views[1].visitor_id == views[0].visitor_id
         from dca_rebuild.request_policy import CrawlerDailyCount
-        crawler = db.query(CrawlerDailyCount).filter_by(source="Meta ExternalAgent").one()
-        assert crawler.count == 2
+        assert db.query(CrawlerDailyCount).count() == 0
 
     human = client.get("/admin/analytics?traffic=human")
     assert human.status_code == 200
     assert "Page views" in human.get_data(as_text=True)
     assert "Traffic quality and technical breakdown" in human.get_data(as_text=True)
-    assert "Meta ExternalAgent" in human.get_data(as_text=True)
+    assert "Known bots and crawlers are no longer stored" in human.get_data(as_text=True)
+    assert "Meta ExternalAgent" not in human.get_data(as_text=True)
 
     for kind in ("bot", "internal", "all"):
         assert client.get("/admin/analytics?traffic=" + kind).status_code == 200

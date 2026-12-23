@@ -39,7 +39,7 @@ from dca_rebuild.models import LedgerEra
 from dca_rebuild.lfa_2026_data import LFA_2026_WINNERS
 from dca_rebuild.traffic_classification import classify_traffic
 from dca_rebuild.analytics_engagement import VaultPageEngagement, VaultAnalyticsIdentityLink
-from dca_rebuild.request_policy import CrawlerDailyCount, record_crawler, install_request_policy
+from dca_rebuild.request_policy import CrawlerDailyCount, install_request_policy
 
 app = Flask(__name__)
 app.secret_key = (
@@ -283,11 +283,8 @@ def record_ledger_page_view(response):
     )
 
     if traffic_type == "bot":
-        # Keep only daily source totals for new crawler traffic.
-        try:
-            record_crawler(engine, traffic_source or "Other automated", datetime.now(ZoneInfo("America/New_York")).date())
-        except Exception:
-            app.logger.exception("Crawler analytics aggregation failed")
+        # Do not store crawler requests, visitor cookies, or daily counters.
+        # Request access remains unchanged; this is only analytics retention.
         return response
     else:
         # First-party browser identity survives new Flask sessions.
@@ -4665,11 +4662,12 @@ def admin_analytics():
 
     period = request.args.get("period", "week")
     traffic = request.args.get("traffic", "human")
-    if traffic not in ("human", "bot", "internal", "unclassified", "all"):
+    if traffic == "bot":
+        traffic = "human"  # Legacy links continue to work without bot reports.
+    if traffic not in ("human", "internal", "unclassified", "all"):
         abort(400)
     traffic_labels = {
         "human": "Likely Human",
-        "bot": "Automated",
         "internal": "Internal / Admin",
         "unclassified": "Historical / Unknown",
         "all": "All Recorded",
@@ -4733,45 +4731,19 @@ def admin_analytics():
             LedgerPageView.viewed_at >= start_utc,
             LedgerPageView.viewed_at < end_utc,
         )
-        # Aggregate all classified traffic without materializing bot floods in
-        # memory when the default likely-human analytics view is selected.
+        # Exclude known crawlers from reports, including old retained records.
+        non_bot = LedgerPageView.traffic_type != "bot"
         traffic_counts = Counter({
             (kind or "unclassified"): count
-            for kind, count in (
-                db.query(LedgerPageView.traffic_type, func.count(LedgerPageView.id))
-                .filter(*time_filters)
-                .group_by(LedgerPageView.traffic_type)
-                .all()
-            )
+            for kind, count in db.query(
+                LedgerPageView.traffic_type, func.count(LedgerPageView.id)
+            ).filter(*time_filters, non_bot).group_by(LedgerPageView.traffic_type).all()
         })
-        source_count = func.count(LedgerPageView.id)
-        bot_sources = [
-            (source or "Other automated", count)
-            for source, count in (
-                db.query(LedgerPageView.traffic_source, source_count)
-                .filter(*time_filters, LedgerPageView.traffic_type == "bot")
-                .group_by(LedgerPageView.traffic_source)
-                .order_by(source_count.desc())
-                .limit(20)
-                .all()
-            )
-        ]
-        # Combine historical per-request crawler records with new daily totals.
-        aggregated = db.query(CrawlerDailyCount.source, func.sum(CrawlerDailyCount.count)).filter(
-            CrawlerDailyCount.day >= start_local.date(),
-            CrawlerDailyCount.day < end_local.date(),
-        ).group_by(CrawlerDailyCount.source).all()
-        from collections import Counter
-        combined = Counter(dict(bot_sources))
-        for source, count in aggregated:
-            combined[source] += count
-        bot_sources = combined.most_common(20)
-        traffic_counts["bot"] += sum(count for _, count in aggregated)
-        selected_views = db.query(LedgerPageView).filter(*time_filters)
+        bot_record_count = db.query(LedgerPageView).filter_by(traffic_type="bot").count()
+        crawler_counter_count = db.query(CrawlerDailyCount).count()
+        selected_views = db.query(LedgerPageView).filter(*time_filters, non_bot)
         if traffic != "all":
-            selected_views = selected_views.filter(
-                LedgerPageView.traffic_type == traffic
-            )
+            selected_views = selected_views.filter(LedgerPageView.traffic_type == traffic)
         rows = selected_views.order_by(LedgerPageView.viewed_at.desc()).all()
 
         page_counts = Counter(row.path for row in rows)
@@ -4975,7 +4947,9 @@ def admin_analytics():
             traffic_label=traffic_labels[traffic],
             traffic_labels=traffic_labels,
             traffic_counts=traffic_counts,
-            bot_sources=bot_sources,
+            bot_record_count=bot_record_count,
+            crawler_counter_count=crawler_counter_count,
+            purge_csrf=session.setdefault("analytics_purge_csrf", secrets.token_urlsafe(32)),
             raw_total_views=sum(traffic_counts.values()),
             start_day=start_day,
             end_day=end_day,
@@ -5007,128 +4981,79 @@ def admin_analytics():
         db.close()
 
 
+@app.post("/admin/analytics/delete-crawler-history")
+@admin_login_required
+def admin_analytics_delete_crawler_history():
+    # One-time, owner-initiated cleanup only. No automatic deletion of legacy
+    # unclassified traffic, human analytics, ballots or any real submissions.
+    token = session.get("analytics_purge_csrf", "")
+    supplied = request.form.get("csrf_token", "")
+    if not token or not supplied.isascii() or not secrets.compare_digest(token, supplied):
+        abort(400)
+    if request.form.get("confirm") != "yes":
+        abort(400)
+    with SessionLocal.begin() as db:
+        views = db.query(LedgerPageView).filter_by(traffic_type="bot").delete(synchronize_session=False)
+        counters = db.query(CrawlerDailyCount).delete(synchronize_session=False)
+    session.pop("analytics_purge_csrf", None)
+    flash(f"Removed {views} classified bot records and {counters} crawler counters.", "success")
+    return redirect(url_for("admin_analytics"), code=303)
+
+
 @app.route("/admin/analytics/visitors")
 @admin_login_required
 def admin_analytics_visitors():
-    from sqlalchemy import case
-
+    from dca_rebuild.analytics_activity import activity_directory, short_time
     page = max(1, min(request.args.get("page", 1, type=int) or 1, 100000))
     sort = request.args.get("sort", "recent")
-    if sort not in ("recent", "views", "visits"):
+    if sort not in ("recent", "views", "visits", "nominations", "ballots"):
         sort = "recent"
-
+    scope = request.args.get("scope", "all")
+    if scope not in ("all", "visitors", "dca"):
+        scope = "all"
     search = request.args.get("q", "").strip()[:100]
-    minimum = max(
-        1, min(request.args.get("min_views", 1, type=int) or 1, 100000)
-    )
-    per_page = 10
+    minimum = max(0, min(request.args.get("min_views", 0, type=int) or 0, 100000))
     date_scope = ledger_analytics_date_scope()
     traffic = request.args.get("traffic", "human")
-    if traffic not in ("human", "bot", "internal", "unclassified", "all"):
+    if traffic == "bot":
+        traffic = "human"
+    if traffic not in ("human", "internal", "unclassified", "all"):
         abort(400)
+    if scope == "dca":
+        traffic = "human"
+    with SessionLocal() as db:
+        rows, total, page, total_pages = activity_directory(
+            db, date_scope=date_scope, traffic=traffic, scope=scope, search=search,
+            sort=sort, minimum=minimum, page=page)
+        return render_template("admin_analytics_visitors.html", visitors=rows, total=total,
+                               page=page, total_pages=total_pages, traffic=traffic, scope=scope,
+                               sort=sort, search=search, minimum=minimum, date_scope=date_scope,
+                               short_time=short_time)
 
-    db = SessionLocal()
-    try:
-        scoped_views = db.query(LedgerPageView)
-        if traffic != "all":
-            scoped_views = scoped_views.filter(LedgerPageView.traffic_type == traffic)
 
-        if date_scope:
-            scoped_views = scoped_views.filter(
-                LedgerPageView.viewed_at >= date_scope["start_utc"],
-                LedgerPageView.viewed_at < date_scope["end_utc"],
-            )
-
-        grouped = (
-            scoped_views.with_entities(
-                LedgerPageView.visitor_id.label("visitor_id"),
-                LedgerPageView.traffic_type.label("traffic_type"),
-                func.count(LedgerPageView.id).label("views"),
-                func.sum(
-                    case(
-                        (LedgerPageView.is_new_visit.is_(True), 1),
-                        else_=0,
-                    )
-                ).label("visits"),
-                func.min(LedgerPageView.viewed_at).label("first_seen"),
-                func.max(LedgerPageView.viewed_at).label("last_seen"),
-            )
-            .group_by(LedgerPageView.visitor_id, LedgerPageView.traffic_type)
-            .having(func.count(LedgerPageView.id) >= minimum)
-        )
-
-        if search:
-            matching_ids = (
-                scoped_views.with_entities(
-                    LedgerPageView.visitor_id
-                )
-                .filter(
-                    or_(
-                        LedgerPageView.visitor_id.ilike("%" + search + "%"),
-                        LedgerPageView.path.ilike("%" + search + "%"),
-                        LedgerPageView.visitor_id.in_(db.query(VaultAnalyticsIdentityLink.visitor_id).join(DCANominationContact, DCANominationContact.submitter_hash == VaultAnalyticsIdentityLink.submitter_hash).filter(DCANominationContact.email_address.ilike("%" + search + "%"))) if traffic in ("human", "all") else False,
-                    )
-                )
-                .distinct()
-            )
-            grouped = grouped.filter(
-                LedgerPageView.visitor_id.in_(matching_ids)
-            )
-
-        results = grouped.subquery()
-        total = db.query(func.count()).select_from(results).scalar() or 0
-        query = db.query(results)
-
-        if sort == "views":
-            query = query.order_by(
-                results.c.views.desc(),
-                results.c.last_seen.desc(),
-                results.c.visitor_id,
-            )
-        elif sort == "visits":
-            query = query.order_by(
-                results.c.visits.desc(),
-                results.c.last_seen.desc(),
-                results.c.visitor_id,
-            )
-        else:
-            query = query.order_by(
-                results.c.last_seen.desc(),
-                results.c.visitor_id,
-            )
-
-        total_pages = max(1, (total + per_page - 1) // per_page)
-        page = min(page, total_pages)
-        visitors = (
-            query.offset((page - 1) * per_page)
-            .limit(per_page)
-            .all()
-        )
-
-        human_ids = {item.visitor_id for item in visitors if item.traffic_type == "human"}
-        linked_emails = dict(db.query(VaultAnalyticsIdentityLink.visitor_id, DCANominationContact.email_address).join(DCANominationContact, DCANominationContact.submitter_hash == VaultAnalyticsIdentityLink.submitter_hash).filter(VaultAnalyticsIdentityLink.visitor_id.in_(human_ids)).all()) if human_ids else {}
-        return render_template(
-            "admin_analytics_visitors.html",
-            linked_emails=linked_emails,
-            traffic=traffic,
-            visitors=visitors,
-            total=total,
-            page=page,
-            total_pages=total_pages,
-            sort=sort,
-            search=search,
-            minimum=minimum,
-            date_scope=date_scope,
-            ny_timezone=ZoneInfo("America/New_York"),
-            utc_timezone=ZoneInfo("UTC"),
-        )
-    finally:
-        db.close()
+@app.route("/admin/analytics/participants/<participant>")
+@admin_login_required
+def admin_analytics_participant(participant):
+    from dca_rebuild.analytics_activity import participant_activity, short_time
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", participant):
+        abort(404)
+    date_scope = ledger_analytics_date_scope()
+    def page(name):
+        return max(1, min(request.args.get(name, 1, type=int) or 1, 100000))
+    with SessionLocal() as db:
+        data = participant_activity(db, participant, date_scope, vote_page=page("votes_page"),
+                                    nomination_page=page("nominations_page"), browser_page=page("browsers_page"))
+        if not (data["email"] or data["ballots"] or data["nomination_count"] or data["browser_count"]):
+            abort(404)
+        return render_template("admin_analytics_participant.html", participant=participant,
+            date_scope=date_scope, short_time=short_time,
+            csrf_token=session.setdefault("dca_final_csrf", secrets.token_urlsafe(32)), **data)
 
 
 @app.route("/admin/analytics/visitors/<visitor_id>")
 @admin_login_required
 def admin_analytics_visitor(visitor_id):
+    from dca_rebuild.analytics_activity import short_time
     if (
         len(visitor_id) != 32
         or any(c not in "0123456789abcdef" for c in visitor_id)
@@ -5139,13 +5064,16 @@ def admin_analytics_visitor(visitor_id):
     per_page = 50
     date_scope = ledger_analytics_date_scope()
     traffic = request.args.get("traffic", "all")
-    if traffic not in ("human", "bot", "internal", "unclassified", "all"):
+    if traffic == "bot":
+        abort(404)
+    if traffic not in ("human", "internal", "unclassified", "all"):
         abort(400)
 
     db = SessionLocal()
     try:
         base = db.query(LedgerPageView).filter(
-            LedgerPageView.visitor_id == visitor_id
+            LedgerPageView.visitor_id == visitor_id,
+            LedgerPageView.traffic_type != "bot",
         )
         if traffic != "all":
             base = base.filter(LedgerPageView.traffic_type == traffic)
@@ -5234,6 +5162,7 @@ def admin_analytics_visitor(visitor_id):
             engagement_pages=engagement_pages,
             average_active_seconds=average_active_seconds,
             verified_profile_email=verified_profile_email,
+            short_time=short_time,
             first_seen=first_seen,
             last_seen=last_seen,
             top_pages=top_pages,

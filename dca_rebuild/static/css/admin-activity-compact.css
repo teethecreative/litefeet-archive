@@ -1,0 +1,50 @@
+/* Compact, responsive analytics. Let the sidebar and window size determine width. */
+html.lfv-sidebar-active body.ledger-admin main:is(#analytics-activity,#analytics-participant,#analytics-visitor-detail) {
+  --vault-content:960px; max-width:960px!important; padding:24px 0 52px!important;
+}
+body.ledger-admin .compact-activity {width:min(960px,calc(100% - 32px));margin-inline:auto;font:14px/1.5 Arial,Helvetica,sans-serif!important;color:var(--vault-ink,var(--text));min-width:0}
+html.lfv-sidebar-active body.ledger-admin main.compact-activity > header {padding:14px 0 17px!important;margin-bottom:20px!important}
+html.lfv-sidebar-active body.ledger-admin main.compact-activity > header h1 {font-size:clamp(1.75rem,3vw,2.5rem)!important;text-transform:none!important;overflow-wrap:anywhere;margin:5px 0 8px!important}
+body.ledger-admin .compact-activity h2 {font-size:1.15rem!important;margin:0 0 12px!important}
+body.ledger-admin .compact-activity p {margin:6px 0;font-size:.92rem!important;line-height:1.5}
+body.ledger-admin .compact-activity .activity-eyebrow {font-size:.75rem!important;text-transform:uppercase;letter-spacing:.055em;font-weight:700;color:var(--vault-muted,var(--muted))}
+body.ledger-admin .compact-activity a.activity-link,body.ledger-admin main#analytics-visitor-detail a {
+  color:var(--vault-ink,var(--text))!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  display:inline!important;padding:0!important;margin:0!important;min-height:0!important;font:600 .84rem/1.4 Arial,sans-serif!important;
+  text-transform:none!important;text-decoration:underline!important;text-underline-offset:3px;white-space:normal!important;
+}
+body.ledger-admin .compact-activity a.activity-link:hover {color:var(--vault-gold,#c4a125)!important}
+body.ledger-admin .compact-activity .activity-button {display:inline-flex;align-items:center;justify-content:center;
+  width:auto!important;min-height:36px!important;padding:8px 13px!important;border:1px solid var(--vault-navy,#0a2c5f)!important;
+  border-radius:6px!important;background:var(--vault-navy,#0a2c5f)!important;color:white!important;box-shadow:none!important;
+  font:700 .84rem Arial,sans-serif!important;text-transform:none!important;cursor:pointer}
+body.ledger-admin .compact-activity .activity-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;align-items:end;background:transparent!important;border:0!important;padding:0!important;margin:0 0 18px}
+body.ledger-admin .compact-activity .activity-filters label,body.ledger-admin .compact-activity .activity-moderation label {display:grid;gap:4px;font-size:.78rem!important;font-weight:700!important;text-transform:none!important;letter-spacing:normal!important;min-width:0}
+body.ledger-admin .compact-activity :is(input,select) {box-sizing:border-box;width:100%;min-width:0;padding:8px!important;font:14px Arial,sans-serif!important;min-height:36px!important}
+body.ledger-admin .compact-activity .activity-filters > a {align-self:center}
+body.ledger-admin .compact-activity .activity-summary {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--vault-muted,var(--muted));font-size:.83rem;margin:0 0 10px}
+body.ledger-admin .compact-activity .activity-statline {justify-content:flex-start;gap:14px;padding:12px 0;border-bottom:1px solid var(--vault-line,var(--border));margin-bottom:20px}
+body.ledger-admin .compact-activity .activity-panel {padding:16px!important;margin:0 0 18px!important;background:var(--vault-surface,var(--surface))!important;border:1px solid var(--vault-line,var(--border))!important;border-top:3px solid var(--vault-gold,#c4a125)!important;border-radius:0!important;box-shadow:none!important;min-width:0}
+body.ledger-admin .compact-activity .activity-table {width:100%;border-collapse:collapse;table-layout:auto;min-width:0!important;font:13px/1.4 Arial,sans-serif!important;color:var(--vault-ink,var(--text))}
+body.ledger-admin .compact-activity .activity-table :is(th,td) {padding:10px 8px!important;border-bottom:1px solid var(--vault-line,var(--border));text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:normal!important;white-space:normal!important}
+body.ledger-admin .compact-activity .activity-table th {font-size:.75rem!important;color:var(--vault-muted,var(--muted));font-weight:750;text-transform:none!important;letter-spacing:normal;background:transparent!important}
+body.ledger-admin .compact-activity .activity-table td:first-child {max-width:265px}
+body.ledger-admin .compact-activity .activity-table small {display:block;margin-top:3px;font-size:.75rem;color:var(--vault-muted,var(--muted))}
+body.ledger-admin .compact-activity .activity-pagination {display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 0;color:var(--vault-muted,var(--muted));font-size:.8rem}
+body.ledger-admin .compact-activity .activity-note {font-size:.78rem!important;color:var(--vault-muted,var(--muted));line-height:1.5}
+body.ledger-admin .compact-activity .activity-moderation {background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;font-size:.8rem}
+body.ledger-admin .compact-activity .activity-moderation summary {cursor:pointer;text-decoration:underline}
+body.ledger-admin .compact-activity .activity-moderation form {display:grid;gap:6px;max-width:220px;margin:8px 0}
+body.ledger-admin main#analytics-visitor-detail .admin-module-section {padding:18px!important;margin:18px 0!important}
+body.ledger-admin main#analytics-visitor-detail .analytics-table {min-width:0!important;font-size:.82rem!important}
+body.ledger-admin main#analytics-visitor-detail .analytics-table :is(th,td) {padding:8px!important;overflow-wrap:anywhere}
+@media(max-width:680px),(min-width:1025px) and (max-width:1120px) {
+  body.ledger-admin .compact-activity .activity-table:not(.analytics-table) thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body.ledger-admin .compact-activity .activity-table:not(.analytics-table) :is(tbody,tr,td) {display:block;max-width:none!important;width:100%;box-sizing:border-box}
+  body.ledger-admin .compact-activity .activity-table:not(.analytics-table) tr {padding:8px 0;border-bottom:1px solid var(--vault-line,var(--border))}
+  body.ledger-admin .compact-activity .activity-table:not(.analytics-table) td {border:0!important;padding:5px 4px!important;display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:8px}
+  body.ledger-admin .compact-activity .activity-table:not(.analytics-table) td[data-label]::before {content:attr(data-label);font-size:.72rem;font-weight:700;color:var(--vault-muted,var(--muted))}
+  body.ledger-admin .compact-activity .activity-table:not(.analytics-table) td > small {grid-column:2}
+}
+
+@media(max-width:680px),(min-width:1025px) and (max-width:1120px) {body.ledger-admin .compact-activity .activity-table td[colspan]{display:block!important}}

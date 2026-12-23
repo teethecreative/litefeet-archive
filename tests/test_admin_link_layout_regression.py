@@ -21,7 +21,7 @@ def test_analytics_visitor_activity_is_linked_card():
     html=(BASE/"templates"/"admin_analytics.html").read_text()
     css=(BASE/"static"/"css"/"admin-analytics-simple.css").read_text()
     assert "lfv-analytics-link-card--visitor" in html
-    assert "<strong>Visitor activity</strong>" in html
+    assert "<strong>User activity</strong>" in html
     assert 'aria-label="Detailed analytics and admin workspaces"' in html
     assert "admin-analytics-simple.css', v='20261123b'" in html
     assert "nav.lfv-analytics-links > a.lfv-analytics-link-card" in css
