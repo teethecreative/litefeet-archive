@@ -101,14 +101,25 @@ def writein_candidate(db,c,value):
             if p.active:return p
             if not db.get(WriteIn,p.id):
                 db.add(WriteIn(candidate_id=p.id,category_id=c.id,normalized_name=normalized))
+            p.active=True
             return p
     lowest=db.query(func.min(Candidate.id)).scalar() or 0
     pid=min(0,lowest)-1
-    p=Candidate(id=pid,category_id=c.id,name=name,nomination_count=0,position=100000+abs(pid),active=False)
+    p=Candidate(id=pid,category_id=c.id,name=name,nomination_count=0,position=100000+abs(pid),active=True)
     db.add(p)
     db.add(WriteIn(candidate_id=pid,category_id=c.id,normalized_name=normalized))
     db.flush()
     return p
+
+def activate_pending_writeins(db):
+    """Automatically include prior unreviewed write-ins, preserving rejections and votes."""
+    changed = db.query(Candidate).filter(
+        Candidate.id.in_(db.query(WriteIn.candidate_id)),
+        Candidate.active.is_(False), Candidate.disqualified_at.is_(None)
+    ).update({Candidate.active: True}, synchronize_session="fetch")
+    if changed:
+        db.add(Audit(action="auto_include_writeins", detail=f"Included {changed} previously pending write-ins; vote records preserved."))
+    return changed
 
 def election(db,lock=False):
     db.execute(insert_for(db,Election).values(id=1,initialized=False,paused=False,released=False).on_conflict_do_nothing(index_elements=["id"]))
@@ -148,17 +159,17 @@ def rows(db,e,t,admin=False):
     result=[]
     for c in db.query(Category).order_by(Category.position,Category.id):
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
+        writein_ids={row[0] for row in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
         if c.runoff_round and not e.released:people=[p for p in people if p.runoff]
         elif not admin and not e.released:
             # During regular voting, write-in names must not influence other voters.
-            writein_ids={row[0] for row in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
             people=[p for p in people if p.id not in writein_ids]
         people.sort(key=lambda p:(-totals.get(p.id,0),p.position))
         ranked=[];last=None;rank=0
         for i,p in enumerate(people,1):
             count=totals.get(p.id,0)
             if count!=last:rank=i;last=count
-            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin or e.released else None))
+            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin or e.released else None,writein=p.id in writein_ids))
         result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,people=ranked))
     return result
 def install_final_voting(app,ns):
@@ -174,6 +185,8 @@ def install_final_voting(app,ns):
                 p.disqualified_at=t
                 db.add(Audit(action="remove_nominee",detail="Best Footwork: Tie (owner request); records preserved."))
                 db.flush()
+            if not e.released:
+                activate_pending_writeins(db)
         return e
     def csrf():
         return session.setdefault("dca_final_csrf",secrets.token_urlsafe(32))
@@ -277,12 +290,6 @@ def install_final_voting(app,ns):
                     v=db.get(Vote,request.form.get("id",type=int));reason=request.form.get("reason","").strip()
                     if not v or not reason or v.invalidated_at:abort(400)
                     v.invalidated_at=t;v.invalidation_reason=reason;detail=f"{v.id}: {reason}"
-                elif action in ("approve_writein","reject_writein"):
-                    p=db.get(Candidate,request.form.get("id",type=int))
-                    if not p or not db.get(WriteIn,p.id) or p.active or p.disqualified_at:abort(400)
-                    if action=="approve_writein":p.active=True
-                    else:p.disqualified_at=t
-                    detail=f"{p.id}: {p.name}"
                 elif action=="merge":
                     source=db.get(Candidate,request.form.get("id",type=int))
                     target=db.get(Candidate,request.form.get("target_id",type=int))
@@ -301,14 +308,14 @@ def install_final_voting(app,ns):
                     p=db.get(Candidate,request.form.get("id",type=int));reason=request.form.get("reason","").strip()
                     if not p or not p.active or p.disqualified_at or not reason:abort(400)
                     p.disqualified_at=t;p.active=False
-                    reserve=db.query(Candidate).filter_by(category_id=p.category_id,active=False).filter(Candidate.id>0,Candidate.disqualified_at.is_(None),~Candidate.id.in_(db.query(WriteIn.candidate_id))).order_by(Candidate.position).first()
-                    if reserve:reserve.active=True
+                    if not db.get(WriteIn,p.id):
+                        reserve=db.query(Candidate).filter_by(category_id=p.category_id,active=False).filter(Candidate.id>0,Candidate.disqualified_at.is_(None),~Candidate.id.in_(db.query(WriteIn.candidate_id))).order_by(Candidate.position).first()
+                        if reserve:reserve.active=True
                     detail=f"{p.id}: {reason}"
                 elif action=="runoff":
                     if t<END:abort(409)
                     c=db.get(Category,request.form.get("id",type=int))
                     if not c or (c.runoff_end and t<c.runoff_end):abort(409)
-                    if db.query(WriteIn).join(Candidate,Candidate.id==WriteIn.candidate_id).filter(WriteIn.category_id==c.id,Candidate.active.is_(False),Candidate.disqualified_at.is_(None)).first():abort(409,"Review pending write-ins first.")
                     totals=tally(db);ps=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
                     pool=[p for p in ps if p.runoff] if c.runoff_round else ps
                     best=max((totals.get(p.id,0) for p in pool),default=-1)
@@ -318,7 +325,6 @@ def install_final_voting(app,ns):
                     c.runoff_round+=1;c.runoff_end=t+timedelta(hours=72);detail=str(c.id)
                 elif action=="release":
                     if t<END:abort(409)
-                    if db.query(WriteIn).join(Candidate,Candidate.id==WriteIn.candidate_id).filter(Candidate.active.is_(False),Candidate.disqualified_at.is_(None)).first():abort(409,"Review pending write-ins before release.")
                     for c in rows(db,e,t,admin=True):
                         if c["open"] or len([p for p in c["people"] if p["rank"]==1])>1:abort(409,"Resolve all first-place ties and runoffs first.")
                     e.released=True
@@ -335,8 +341,6 @@ def install_final_voting(app,ns):
             records=db.query(Vote,Ballot).join(Ballot,Ballot.id==Vote.ballot_id).order_by(Vote.id.desc()).limit(200).all()
             names={p.id:p.name for p in db.query(Candidate)}
             contacts={c.submitter_hash:c.email_address for c in db.query(DCANominationContact).filter(DCANominationContact.submitter_hash.in_([b.voter for v,b in records])).all()} if records else {}
-            pending=db.query(Candidate,Category).join(WriteIn,WriteIn.candidate_id==Candidate.id).join(Category,Category.id==Candidate.category_id).filter(Candidate.active.is_(False),Candidate.disqualified_at.is_(None)).order_by(Category.position,Candidate.name).all()
-            totals=tally(db)
             summary = dict(
                 ballots=db.query(Ballot).count(),
                 voters=db.query(func.count(func.distinct(Ballot.voter))).scalar() or 0,
@@ -345,4 +349,4 @@ def install_final_voting(app,ns):
                 invalidated=db.query(Vote).filter(Vote.invalidated_at.isnot(None)).count(),
             )
             category_counts = dict(db.query(Vote.category_id, func.count(Vote.id)).filter(Vote.invalidated_at.is_(None)).group_by(Vote.category_id).all())
-            return render_template("dca_final_admin.html",summary=summary,category_counts=category_counts,categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf(),pending_writeins=[dict(id=p.id,name=p.name,category=c.name,total=totals.get(p.id,0)) for p,c in pending])
+            return render_template("dca_final_admin.html",summary=summary,category_counts=category_counts,categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf())
