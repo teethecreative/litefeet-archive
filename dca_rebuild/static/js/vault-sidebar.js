@@ -71,6 +71,7 @@
       links.append(publicNav);
     }
     document.body.prepend(sidebar, mobile, backdrop);
+    document.dispatchEvent(new Event('lfv:sidebar-ready'));
     const media = window.matchMedia('(max-width: 900px)');
     let mobileOpen = false, collapsed = false;
     const inertBefore = new Map();
@@ -112,6 +113,7 @@
     });
     mobileToggle.addEventListener('click', () => { mobileOpen = true; sync(); collapse.focus(); });
     backdrop.addEventListener('click', closeMobile);
+    document.addEventListener('lfv:close-sidebar', closeMobile);
     sidebar.addEventListener('click', e => { if (e.target.closest('a[href]') && media.matches) closeMobile(); });
     document.addEventListener('keydown', e => {
       if (!media.matches || !mobileOpen) return;
