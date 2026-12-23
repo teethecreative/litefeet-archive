@@ -19,59 +19,29 @@
     const u = local(value, base);
     return u && paths.has(u.pathname) ? u : null;
   }
+  // Keep account access in the sidebar without opening the form automatically.
   function placeEntry() {
-    const nav = document.querySelector(".lfv-shell-actions") || document.querySelector(".awards-global-nav");
-    if (nav) nav.appendChild(entry);
-    else { entry.style.position = "fixed"; entry.style.top = "12px"; entry.style.right = "12px"; entry.style.zIndex = "80"; }
+    const target = document.querySelector('.lfv-sidebar-tools') ||
+      document.querySelector('.ledger-footer-bottom, .site-footer, .ledger-footer');
+    if (target) {
+      const previous = entry.parentElement;
+      target.appendChild(entry);
+      if (previous && previous.classList.contains('vault-account-utility') && !previous.children.length) previous.remove();
+    } else if (!entry.closest('.vault-account-utility')) {
+      const utility = document.createElement('div');
+      utility.className = 'vault-account-utility';
+      document.body.appendChild(utility);
+      utility.appendChild(entry);
+    }
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", placeEntry);
+  document.addEventListener('lfv:sidebar-ready', placeEntry);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', placeEntry);
   else placeEntry();
-  const dismissKey = "vault-login-dismissed-v1";
-  let dismissed = false;
-  try { dismissed = sessionStorage.getItem(dismissKey) === "1"; } catch (_) {}
-  function reveal() {
-    const panel = document.getElementById("lfv-menu-panel");
-    const top = panel && panel.querySelector(".lfv-menu-top");
-    if (top && dialog.parentElement !== panel) top.after(dialog);
-    dialog.inert = false;
+  function show() {
+    document.dispatchEvent(new Event('lfv:close-sidebar'));
     if (!dialog.open) dialog.show();
   }
-  function show() {
-    const panel = document.getElementById("lfv-menu-panel");
-    if (panel && panel.hidden) {
-      const opener = document.querySelector(".lfv-menu-open");
-      if (opener) opener.click();
-    }
-    reveal();
-  }
-  function close() {
-    if (busy || !dialog.open) return;
-    dismissed = true;
-    try { sessionStorage.setItem(dismissKey, "1"); } catch (_) {}
-    dialog.close();
-  }
-  function bindMenu() {
-    const panel = document.getElementById("lfv-menu-panel");
-    if (!panel) return false;
-    placeEntry();
-    const observer = new MutationObserver(() => {
-      if (panel.hidden) {
-        if (dialog.open && dialog.parentElement === panel) dialog.close();
-      } else if (!wasVerified && !dismissed) reveal();
-    });
-    observer.observe(panel, {attributes:true, attributeFilter:["hidden"]});
-    if (!panel.hidden && !wasVerified && !dismissed) reveal();
-    return true;
-  }
-  function startMenuIntegration() {
-    if (bindMenu()) return;
-    const observer = new MutationObserver(() => {
-      if (bindMenu()) observer.disconnect();
-    });
-    observer.observe(document.body, {childList:true});
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startMenuIntegration);
-  else startMenuIntegration();
+  function close() { if (!busy && dialog.open) dialog.close(); }
   function message(text) { feedback.textContent = text || ""; feedback.hidden = !text; }
   function timezone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; }

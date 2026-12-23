@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   function boot() {
+    if (document.querySelector('script[data-vault-sidebar]')) return;
     if (document.getElementById('lfv-sitewide-v1')) return;
     const original = document.querySelector('.awards-global-nav, .ledger-admin-nav');
     if (!original) return;

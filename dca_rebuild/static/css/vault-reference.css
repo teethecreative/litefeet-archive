@@ -1,0 +1,241 @@
+/* Vault design system — The Archive is the reference page.
+   Match its visual language without changing page-specific content or controls. */
+:root,html.lfv-root,html.lfv-sitewide {
+  --vault-bg:#e5e9f1; --vault-surface:#fafafa; --vault-ink:#101d30;
+  --vault-muted:#465267; --vault-line:#c8d0db; --vault-navy:#0a2c5f;
+  --vault-gold:#c4a125; --vault-sidebar-width:260px; --vault-gutter:clamp(18px,3.5vw,48px);
+  --vault-content:1120px; --vault-control-radius:8px;
+  --lfv-bg:var(--vault-bg); --lfv-surface:var(--vault-surface); --lfv-ink:var(--vault-ink);
+  --lfv-muted:var(--vault-muted); --lfv-line:var(--vault-line);
+  --lfv-navy:var(--vault-navy); --lfv-gold:var(--vault-gold);
+}
+html[data-theme="dark"],html[data-theme="dark"].lfv-root,html[data-theme="dark"].lfv-sitewide {
+  --vault-bg:#0b1422; --vault-surface:#15233a; --vault-ink:#f4f7fc;
+  --vault-muted:#c0cbdb; --vault-line:#3a4b65;
+}
+html body {
+  background:var(--vault-bg)!important; color:var(--vault-ink)!important;
+  font-family:Arial,"Helvetica Neue",Helvetica,sans-serif!important;
+}
+html body main :is(h1,h2,h3,h4) {
+  font-family:Arial,"Helvetica Neue",Helvetica,sans-serif!important;
+  color:var(--vault-ink); font-weight:800; line-height:1.12;
+}
+html.lfv-sidebar-active body > main:not(.lfv-exempt-main),
+html.lfv-sidebar-active body .site-shell > main:not(.lfv-exempt-main) {
+  box-sizing:border-box!important; width:calc(100% - 2 * var(--vault-gutter))!important;
+  max-width:var(--vault-content)!important; margin-inline:auto!important;
+  padding:26px 0 60px!important; min-width:0; background:transparent!important;
+  box-shadow:none!important;
+}
+/* Dense workspaces retain usable table/ballot width. */
+html.lfv-sidebar-active body.ledger-admin > main,
+html.lfv-sidebar-active body > main#dca-ballot,
+html.lfv-sidebar-active body > main.lfv-music-page {--vault-content:1280px}
+html.lfv-sidebar-active body :is(.lfv-breadcrumbs,.lfv-program-nav) {
+  box-sizing:border-box; width:calc(100% - 2 * var(--vault-gutter))!important;
+  max-width:var(--vault-content)!important; margin-inline:auto!important;
+}
+/* Open page introductions: the Archive's gold rule, dark text, no dark hero boxes. */
+html.lfv-sidebar-active body main > header,
+html.lfv-sidebar-active body main > :is(.lfv-profile-header,.lfwr-hero),
+html.lfv-sidebar-active body main :is(.ed-studio > header,.ed-public > .ed-masthead,.lf-ws-head,.admin-control-room__header) {
+  background:transparent!important; background-image:none!important;
+  color:var(--vault-ink)!important; border:0!important;
+  border-top:3px solid var(--vault-gold)!important; border-bottom:4px solid var(--vault-gold)!important;
+  border-radius:0!important; box-shadow:none!important; min-height:0!important;
+  padding:18px 0!important; margin:0 0 24px!important; position:relative!important;
+}
+html.lfv-sidebar-active body main > :is(header,.lfv-profile-header,.lfwr-hero)::before,
+html.lfv-sidebar-active body main > :is(header,.lfv-profile-header,.lfwr-hero)::after,
+html.lfv-sidebar-active body main :is(.ed-studio > header,.ed-public > .ed-masthead,.lf-ws-head,.admin-control-room__header)::before,
+html.lfv-sidebar-active body main :is(.ed-studio > header,.ed-public > .ed-masthead,.lf-ws-head,.admin-control-room__header)::after {
+  content:none!important; display:none!important;
+}
+html.lfv-sidebar-active body main > :is(header,.lfv-profile-header,.lfwr-hero) h1,
+html.lfv-sidebar-active body main :is(.ed-studio > header,.ed-public > .ed-masthead,.lf-ws-head,.admin-control-room__header) h1 {
+  color:var(--vault-ink)!important; text-transform:uppercase!important;
+  font-size:clamp(2rem,4.6vw,3.5rem)!important; font-weight:800!important;
+  letter-spacing:-.025em!important; line-height:1.08!important;
+  margin:10px 0 18px!important; overflow-wrap:break-word;
+}
+html.lfv-sidebar-active body main > :is(header,.lfv-profile-header,.lfwr-hero) :is(p,.lead,.label),
+html.lfv-sidebar-active body main :is(.ed-studio > header,.ed-public > .ed-masthead,.lf-ws-head,.admin-control-room__header) :is(p,.lead,.label) {
+  color:var(--vault-ink)!important; opacity:1!important; max-width:760px;
+}
+html.lfv-sidebar-active body main :is(.vault-kicker,.ed-kicker,.lfv-music-kicker,.lfwr-kicker,.lfv-story-eyebrow,.lf-ballot-kicker,
+  .lfv-profile-type,.admin-section-heading .label,.admin-control-room__header .label) {
+  color:var(--vault-muted)!important; font-size:.85rem!important; font-weight:800!important;
+  letter-spacing:.06em!important; text-transform:uppercase;
+}
+html.lfv-sidebar-active body main > :is(header,.lfv-profile-header,.lfwr-hero) > p:not([class]),
+html.lfv-sidebar-active body main .ed-masthead > .ed-deck,
+html.lfv-sidebar-active body main .lfwr-hero > .lfwr-intro {
+  font-size:1.125rem!important; line-height:1.7!important;
+}
+html.lfv-sidebar-active body main :is(.vault-section-page > section,.lfv-music-page > section,.lfwr > .lfwr-section,
+  .ed-public > section,.lfv-story-explore):not([hidden]) {
+  background:transparent!important; border:0!important; border-top:1px solid var(--vault-line)!important;
+  border-radius:0!important; box-shadow:none!important; padding:22px 0!important; margin:18px 0!important;
+}
+/* Keep editorial's outer wrapper open; the inner headings provide the hierarchy. */
+html.lfv-sidebar-active body main.vault-section-page:has(.ed-public) > .ed-public {
+  background:transparent!important;border:0!important;padding:0!important;margin:0!important;
+}
+html.lfv-sidebar-active body main :is(.vault-section-grid,.ed-grid,.ed-features,.ed-studio-panels,
+  .lfv-home-compact-grid,.admin-module-grid) {gap:18px!important}
+html.lfv-sidebar-active body main :is(.vault-collection,.ed-story,.ed-empty,.ed-panel,.lfv-home-compact-card,
+  .admin-module-card,.admin-stat,.admin-command-card,.admin-review-card,.lfv-admin-attention,
+  .profile-hero-card,.lfv-profile-card,.lfv-profile-photo-card,.lfv-profile-archive-panel,.event-card,
+  .person-card,.team-card,.stat-card,.info-card,.submission-card,.award-card,.lfv1-update,.lfv-story-topic) {
+  background:var(--vault-surface)!important; color:var(--vault-ink)!important;
+  border:1px solid var(--vault-line)!important; border-top:3px solid var(--vault-gold)!important;
+  border-radius:0!important; box-shadow:none!important;
+}
+html.lfv-sidebar-active body main .vault-collection {padding:22px!important;min-height:110px!important}
+html.lfv-sidebar-active body main .vault-collection strong {font-size:1.25rem!important;color:var(--vault-ink)!important}
+html.lfv-sidebar-active body main .vault-collection span {font-size:.9rem!important;color:var(--vault-muted)!important;line-height:1.5}
+html.lfv-sidebar-active body main .lfv-home-compact-head {
+  border-top:3px solid var(--vault-gold)!important; padding-top:18px!important;
+}
+html.lfv-sidebar-active body #vault-home .lfv-home-compact-card :is(h1,h2,strong) {color:var(--vault-ink)!important}
+html.lfv-sidebar-active body #vault-home .lfv-home-compact-card :is(p,small,.lfv-home-card-disclaimer) {color:var(--vault-muted)!important}
+html.lfv-sidebar-active body main .lfwr-hero :is(.lfwr-facts strong,.lfwr-facts span,.lfwr-text-link,.lfwr-disclaimer) {
+  color:var(--vault-ink)!important;
+}
+html.lfv-sidebar-active body .ed-studio {display:grid;gap:22px;color:var(--vault-ink)}
+html.lfv-sidebar-active body .ed-studio-actions {display:flex;flex-wrap:wrap;gap:10px}
+html.lfv-sidebar-active body .ed-studio-actions a {padding:10px 14px;border:1px solid var(--vault-line);border-radius:var(--vault-control-radius)}
+/* Gold is a rule or accent, never a filled action. Preserve disabled/selected states. */
+html.lfv-sidebar-active body .ed-studio-actions a:first-child,
+html.lfv-sidebar-active body main :is(.button.primary,.lfv-primary-cta,.lf-ballot-primary,.lfwr-button,
+  .lfv3-button-gold,.btn-primary,.button-primary,button[type="submit"],input[type="submit"]):not([disabled]):not([aria-pressed="true"]) {
+  background:var(--vault-navy)!important;color:white!important;border:1px solid var(--vault-navy)!important;
+  border-radius:var(--vault-control-radius)!important;box-shadow:none!important;font-weight:750;
+}
+html.lfv-sidebar-active body main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]),select,textarea) {
+  background:var(--vault-surface)!important;color:var(--vault-ink)!important;
+  border:1px solid var(--vault-line)!important;border-radius:var(--vault-control-radius)!important;max-width:100%;
+}
+html.lfv-sidebar-active body main :is(.lfv-program-nav,.lfv-archive-subnav,.ed-pagination) {border-bottom:1px solid var(--vault-line)}
+html.lfv-sidebar-active body :is(.ledger-footer,.site-footer,.lfv-site-footer) {
+  background:var(--vault-navy)!important;color:#fff!important;border-top:3px solid var(--vault-gold)!important;
+}
+html.lfv-sidebar-active body :is(.ledger-footer,.site-footer,.lfv-site-footer) :is(p,a,span) {color:#e3eaf5!important}
+html.lfv-sidebar-active body :is(.ledger-footer-brand a,.ledger-footer-heading) {color:#f5d577!important}
+html.lfv-sidebar-active body .admin-control-room__header h1 br {display:none!important}
+/* Keep tables, game cards, ballot inputs, and profile detail grids intact. */
+html.lfv-sidebar-active body #dca-ballot {
+  --ballot-paper:var(--vault-surface);--ballot-ink:var(--vault-ink);--ballot-muted:var(--vault-muted);
+  --ballot-line:var(--vault-line);
+}
+html.lfv-sidebar-active body #dca-ballot .lf-ballot-category {
+  border-radius:0!important;border-top:3px solid var(--vault-gold)!important;
+}
+html.lfv-sidebar-active body #dca-ballot .lf-ballot-header h1 {font-size:clamp(2rem,4.6vw,3.5rem)!important}
+html.lfv-sidebar-active body #vault-account-dialog {
+  inset:0 0 0 auto!important; width:min(400px,100vw)!important;height:100dvh!important;
+  max-height:none!important;margin:0!important;border-radius:0!important;box-shadow:-12px 0 32px #0003!important;
+  background:var(--vault-surface)!important;color:var(--vault-ink)!important;
+  border:0!important;border-left:1px solid var(--vault-line)!important;padding:24px!important;
+}
+html.lfv-sidebar-active body #vault-account-dialog #vault-account-step main {
+  padding:0!important;width:100%!important;margin:0!important;max-width:none!important;
+}
+html.lfv-sidebar-active body #vault-account-dialog #vault-account-step h1 {font-size:1.5rem!important;line-height:1.2!important}
+html.lfv-sidebar-active body #vault-account-dialog #vault-account-step main > header {
+  padding:0!important;margin:0 0 12px!important;border:0!important;
+}
+
+/* Sidebar navigation. Existing navigation remains available without JavaScript. */
+html.lfv-sidebar-active body { box-sizing:border-box; padding-left:var(--vault-sidebar-width)!important; }
+.lfv-sidebar {
+  position:fixed; z-index:6500; inset:0 auto 0 0; width:var(--vault-sidebar-width);
+  box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain;
+  background:var(--vault-navy); color:#fff; border-right:3px solid var(--vault-gold);
+  display:flex; flex-direction:column; padding:18px 14px; gap:20px;
+}
+.lfv-sidebar-brand { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.lfv-sidebar-brand a,.lfv-sidebar-mobilebar a { color:#fff!important; text-decoration:none!important; font-weight:900; font-size:.9rem; line-height:1.25; }
+.lfv-sidebar-brand strong,.lfv-sidebar-mobilebar strong { color:var(--vault-gold); }
+.lfv-sidebar button,.lfv-sidebar-mobilebar button {
+  background:transparent!important; color:#fff!important; border:1px solid var(--vault-gold)!important;
+  border-radius:7px!important; cursor:pointer; font-weight:800; min-height:40px; min-width:40px;
+}
+.lfv-sidebar-links { flex:1; }
+html body .lfv-sidebar :is(nav,.ledger-admin-nav,.awards-global-nav) {
+  position:static!important; inset:auto!important; width:100%!important; max-width:none!important;
+  display:block!important; padding:0!important; margin:0!important; background:transparent!important;
+  border:0!important; box-shadow:none!important; color:#fff!important;
+}
+html body .lfv-sidebar :is(.ledger-admin-nav__top,.awards-brand) { display:none!important; }
+html body .lfv-sidebar :is(.ledger-admin-nav__links,.lfv-fallback-navigation) {
+  display:block!important; padding:0!important; margin:0!important; background:transparent!important;
+}
+html body .lfv-sidebar-links :is(a,summary) {
+  color:#fff!important; background:transparent!important; text-decoration:none!important;
+  border:0!important; border-bottom:1px solid #ffffff30!important; border-radius:0!important;
+  display:block!important; padding:13px 8px!important; font-size:.91rem!important;
+  font-weight:750!important; line-height:1.3!important; cursor:pointer; white-space:normal!important;
+}
+html body .lfv-sidebar summary { list-style:disclosure-closed; display:list-item!important; }
+html body .lfv-sidebar details[open] > summary { list-style:disclosure-open; }
+html body .lfv-sidebar-links :is(a:hover,summary:hover,a[aria-current="page"],summary[data-active="true"]) {
+  color:#f5d577!important; border-left:3px solid var(--vault-gold)!important;
+}
+html body .lfv-sidebar details > a,html body .lfv-sidebar .lf-admin-awards-dropdown__menu a {
+  padding-left:20px!important; font-size:.84rem!important;
+}
+html body .lfv-sidebar .lf-admin-awards-dropdown { display:block!important; position:static!important; }
+html body .lfv-sidebar .lf-admin-awards-dropdown__menu {
+  position:static!important; min-width:0!important; max-width:none!important;
+  padding:0!important; background:transparent!important; border:0!important; box-shadow:none!important;
+}
+html body .lfv-sidebar details:not([open]) > .lf-admin-awards-dropdown__menu { display:none!important; }
+.lfv-sidebar-tools { display:flex; flex-wrap:wrap; gap:10px; border-top:1px solid #ffffff40; padding-top:14px; }
+.lfv-sidebar-mobilebar,.lfv-sidebar-backdrop { display:none; }
+html.lfv-sidebar-collapsed { --vault-sidebar-width:64px; }
+html.lfv-sidebar-collapsed .lfv-sidebar { padding:14px 8px; }
+html.lfv-sidebar-collapsed :is(.lfv-sidebar-brand a,.lfv-sidebar-links,.lfv-sidebar-tools) { display:none!important; }
+@media(max-width:1024px) {
+  html.lfv-sidebar-active body { padding-left:0!important; padding-top:58px!important; }
+  .lfv-sidebar-mobilebar {
+    display:flex; position:fixed; z-index:6498; inset:0 0 auto; height:58px; box-sizing:border-box;
+    align-items:center; gap:14px; padding:8px 14px; background:var(--vault-navy);
+    border-bottom:3px solid var(--vault-gold);
+  }
+  .lfv-sidebar { transform:translateX(-105%); visibility:hidden; width:min(300px,85vw); }
+  html.lfv-sidebar-open .lfv-sidebar { transform:none; visibility:visible; }
+  html.lfv-sidebar-open .lfv-sidebar-backdrop:not([hidden]) {
+    display:block; position:fixed; inset:0; z-index:6499; background:#07152b99;
+  }
+}
+@media(max-width:650px) {
+  html body main :is(.ed-studio-panels,.ed-grid,.ed-features,.admin-module-grid,.vault-section-grid) {
+    grid-template-columns:1fr!important;
+  }
+}
+
+/* Account access stays in the sidebar. Authentication opens only on selection. */
+html body .lfv-sidebar #vault-account-entry {
+  display:inline-flex; align-items:center; min-height:40px; padding:8px 12px!important;
+  background:transparent!important; color:#fff!important; border:1px solid var(--vault-gold)!important;
+  border-radius:7px!important; text-decoration:none!important; font:800 .9rem Arial,sans-serif;
+}
+html body .lfv-sidebar #vault-account-entry:hover { color:#f5d577!important; }
+
+/* Layout breakpoints account for the expanded desktop sidebar. */
+@media(min-width:1025px) and (max-width:1240px) {
+  html.lfv-sidebar-active:not(.lfv-sidebar-collapsed) body main :is(.ed-grid,.ed-features,.vault-section-grid,.lfv-home-compact-grid) {grid-template-columns:1fr!important}
+  html.lfv-sidebar-active:not(.lfv-sidebar-collapsed) #dca-ballot .lf-ballot-layout {grid-template-columns:minmax(0,1fr)!important}
+  html.lfv-sidebar-active:not(.lfv-sidebar-collapsed) #dca-ballot .lf-ballot-grid {column-count:1!important;grid-template-columns:1fr!important}
+}
+@media(max-width:760px) {
+  html.lfv-sidebar-active body main :is(.vault-section-grid,.ed-grid,.ed-features,.lfv-home-compact-grid) {grid-template-columns:1fr!important}
+  html.lfv-sidebar-active body main > :is(header,.lfv-profile-header,.lfwr-hero) h1 {font-size:clamp(2rem,8vw,2.75rem)!important}
+  html.lfv-sidebar-active body main > header > p:not([class]) {font-size:1rem!important}
+}
+/* Keep keyboard focus and narrow layout safe. */
+html.lfv-sidebar-active :is(button,a,summary,input,select,textarea):focus-visible {outline:2px solid #527bb4;outline-offset:3px}
+html.lfv-sidebar-active [hidden] {display:none!important}
+@media(prefers-reduced-motion:reduce) {.lfv-sidebar{transition:none!important}}

@@ -5435,3 +5435,7 @@ if os.environ.get("RENDER_SERVICE_ID") == "srv-d8dha142m8qs7388c91g":
         app.extensions["recover_legacy_pending_claims"]()
     except Exception:
         app.logger.exception("Legacy profile claim recovery failed")
+
+# Shared presentation and sidebar for public and administrative HTML pages.
+from dca_rebuild.vault_presentation import install_vault_presentation
+install_vault_presentation(app)
