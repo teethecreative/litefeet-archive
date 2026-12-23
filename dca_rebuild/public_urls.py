@@ -147,7 +147,7 @@ def install_clean_public_urls(app, session_factory):
                 if target != path:
                     return redirect(target, code=301)
         if path.startswith(("/people/dancers/", "/dancers/")):
-            from dca_rebuild.legacy_profile_routes import legacy_dancer_destination
+            from dca_rebuild.legacy_profile_routes import legacy_dancer_destination, legacy_dancer_profile
             destination = legacy_dancer_destination(path)
             if destination and destination.startswith("/archive/records/"):
                 slug = destination[len("/archive/records/"):]
@@ -156,6 +156,9 @@ def install_clean_public_urls(app, session_factory):
                     target = person_href(record, all_records())
                     if target != destination:
                         return redirect(target, code=301)
+            profile = legacy_dancer_profile(path, session_factory)
+            if profile and profile["href"] != path:
+                return redirect(profile["href"], code=301)
         if path.startswith(("/litefeet-music/release/", "/litefeet-music/catalog/")):
             row = next((r for r in releases() if r["record_href"] == path), None)
             if row:
