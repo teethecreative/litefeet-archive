@@ -208,30 +208,33 @@ def install_profile_claims(app, session_factory):
                                eligible=bool(profile and contact and not existing)))
         return result
 
-    @app.post("/admin/profile-claims/legacy/<int:legacy_id>/import",
-              endpoint="admin_import_legacy_profile_claim")
-    def import_legacy_claim(legacy_id):
-        if not session.get("ledger_admin_authenticated"):
-            abort(403)
-        require_csrf()
-        with session_factory.begin() as db:
-            rows = legacy_pending_claims(db, only_id=legacy_id, lock=True)
-            if not rows or not rows[0]["eligible"]:
-                flash("This legacy request cannot be imported automatically or already has a current claim.", "claim")
-            else:
-                row = rows[0]
-                # Import a pending request only. Never infer ownership or grant access.
-                db.add(VaultProfileClaim(
-                    profile_href=row["profile_href"],
-                    claimant_hash=row["contact"].submitter_hash,
-                    masked_email=_mask_email(row["email"]),
-                    relationship="self",
-                    explanation="Recovered legacy account-link request #" + str(legacy_id)
-                                + "; originally submitted " + str(row["requested_at"])
-                                + ". Verify identity and ownership before approval.",
-                    status="pending", created_at=datetime.utcnow()))
-                flash("Legacy request added to the current review queue. No ownership was granted.", "claim")
-        return redirect(url_for("admin_profile_claims"), code=303)
+    def recover_legacy_pending_claims():
+        """Idempotent migration of submitted requests, never ownership grants."""
+        with app.app_context():
+            with session_factory.begin() as db:
+                rows = legacy_pending_claims(db, lock=True)
+                for row in rows:
+                    if not row["eligible"]:
+                        continue
+                    try:
+                        original_date = datetime.fromisoformat(str(row["requested_at"]))
+                    except (TypeError, ValueError):
+                        original_date = datetime.utcnow()
+                    if original_date.tzinfo is not None:
+                        from datetime import timezone
+                        original_date = original_date.astimezone(timezone.utc).replace(tzinfo=None)
+                    db.add(VaultProfileClaim(
+                        profile_href=row["profile_href"],
+                        claimant_hash=row["contact"].submitter_hash,
+                        masked_email=_mask_email(row["email"]),
+                        relationship="self",
+                        explanation="Recovered legacy account-link request #" + str(row["id"])
+                                    + "; originally submitted " + str(row["requested_at"])
+                                    + ". Verify identity and ownership before approval.",
+                        status="pending", created_at=original_date))
+                    app.logger.info("Recovered pending legacy profile-link request %s", row["id"])
+
+    app.extensions["recover_legacy_pending_claims"] = recover_legacy_pending_claims
 
     @app.get("/admin/profile-claims", endpoint="admin_profile_claims")
     def admin_claims():
@@ -256,9 +259,8 @@ def install_profile_claims(app, session_factory):
                                (owner := current_owner(db, x.profile_href)) and
                                owner.verified_email_hash != x.claimant_hash))
                       for x in rows]
-            legacy_claims = legacy_pending_claims(db) if view in ("pending", "all") else []
         return render_template("admin_profile_claims.html", claims=claims,
-                               legacy_claims=legacy_claims, view=view, csrf_token=csrf())
+                               view=view, csrf_token=csrf())
 
     @app.post("/admin/profile-claims/<int:claim_id>/decision",
               endpoint="admin_profile_claim_decision")
