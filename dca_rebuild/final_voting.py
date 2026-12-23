@@ -161,6 +161,11 @@ def tally(db,cutoff=None):
     return totals
 def midnight(t):
     return t.replace(tzinfo=timezone.utc).astimezone(NY).replace(hour=0,minute=0,second=0,microsecond=0).astimezone(timezone.utc).replace(tzinfo=None)
+def next_midnight(t):
+    local=t.replace(tzinfo=timezone.utc).astimezone(NY)
+    tomorrow=local.replace(hour=0,minute=0,second=0,microsecond=0)+timedelta(days=1)
+    return tomorrow.astimezone(timezone.utc).replace(tzinfo=None)
+
 def category_open(c,t):
     return not c.paused and (START<=t<END if c.runoff_round==0 else c.runoff_end is not None and t<c.runoff_end)
 def rows(db,e,t,admin=False):
@@ -170,10 +175,7 @@ def rows(db,e,t,admin=False):
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
         writein_ids={row[0] for row in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
         if c.runoff_round and not e.released:people=[p for p in people if p.runoff]
-        # Keep write-ins visible in their own group during regular voting.
-        group_writeins=not admin and not e.released and not c.runoff_round
-        people.sort(key=lambda p:((p.id in writein_ids) if group_writeins else False,
-                                  -totals.get(p.id,0),p.position))
+        people.sort(key=lambda p:(-totals.get(p.id,0),p.position))
         ranked=[];last=None;rank=0
         for i,p in enumerate(people,1):
             count=totals.get(p.id,0)
@@ -266,7 +268,7 @@ def install_final_voting(app,ns):
                         for p in c["people"]:p["rank"]=None
             cutoff = midnight(t)
             public_ballot_count = db.query(Ballot).filter(Ballot.submitted_at < cutoff).count()
-            return render_template("dca_final_voting.html",public_ballot_count=public_ballot_count,ballot_count_as_of=cutoff.replace(tzinfo=timezone.utc).astimezone(NY),categories=cats,verified=bool(who),remaining=remaining,csrf_token=csrf(),paused=e.paused,released=e.released,visible=visible,can_vote=bool(who and not remaining and not e.paused and not e.released),verification_available=verification_enabled())
+            return render_template("dca_final_voting.html",standings_refresh_seconds=max(1,ceil((next_midnight(t)-t).total_seconds())) if not e.released else 0,public_ballot_count=public_ballot_count,ballot_count_as_of=cutoff.replace(tzinfo=timezone.utc).astimezone(NY),categories=cats,verified=bool(who),remaining=remaining,csrf_token=csrf(),paused=e.paused,released=e.released,visible=visible,can_vote=bool(who and not remaining and not e.paused and not e.released),verification_available=verification_enabled())
     @app.context_processor
     def final_home_context():
         if request.endpoint not in ("ledger_home","home","index"):return {}

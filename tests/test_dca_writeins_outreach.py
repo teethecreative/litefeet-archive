@@ -7,7 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from dca_rebuild.dca_outreach import nomination_only_emails
 from dca_rebuild.final_voting import (
     TABLES, Election, Category, Candidate, WriteIn, Ballot, Vote,
-    activate_pending_writeins, writein_candidate, eligible_ballot_candidate, rows, tally,
+    activate_pending_writeins, writein_candidate, eligible_ballot_candidate, next_midnight, rows, tally,
 )
 from dca_rebuild.models import Base
 
@@ -24,6 +24,10 @@ class AutomaticWriteInTests(unittest.TestCase):
 
     def tearDown(self):
         self.db.close()
+
+    def test_midnight_refresh_uses_new_york_time_across_dst(self):
+        self.assertEqual(next_midnight(datetime(2026,3,8,5)),datetime(2026,3,9,4))
+        self.assertEqual(next_midnight(datetime(2026,11,1,4)),datetime(2026,11,2,5))
 
     def test_new_writeins_are_active_and_normalized_duplicates_reuse_candidate(self):
         original = writein_candidate(self.db,self.category,"  Example  Dancer ")
@@ -52,8 +56,8 @@ class AutomaticWriteInTests(unittest.TestCase):
         self.assertFalse(reserve.active)
         self.assertEqual(tally(self.db)[pending.id],1)
         public=rows(self.db,self.election,datetime(2026,12,23))[0]["people"]
-        self.assertEqual([p["name"] for p in public],["Finalist","Pending"])
-        self.assertEqual([p["writein"] for p in public],[False,True])
+        self.assertEqual([p["name"] for p in public],["Pending","Finalist"])
+        self.assertEqual([p["writein"] for p in public],[True,False])
         self.assertTrue(all(p["total"] is None for p in public))
         self.assertEqual(eligible_ballot_candidate(self.db,self.category,pending.id).id,pending.id)
         self.assertIsNone(eligible_ballot_candidate(self.db,self.category,removed.id))

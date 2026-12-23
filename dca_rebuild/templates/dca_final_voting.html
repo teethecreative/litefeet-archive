@@ -4,10 +4,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DCA 2026 Voting | The LiteFeet Vault</title>
 {% include "_vault_styles.html" %}
-<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-final-voting.css',v='20261201-ballot-status') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-final-voting.css',v='20261223-inline-daily') }}">
 </head>
 <body>{% include "_navigation.html" %}
-<main id="dca-ballot" class="lf-ballot-page">
+<main id="dca-ballot" class="lf-ballot-page" data-standings-refresh-seconds="{{ standings_refresh_seconds }}" data-standings-state="{{ 'released' if released else 'closed' if not visible else 'open' }}">
 {% set available = categories|selectattr('open')|list %}
 <header class="lf-ballot-header">
 <p class="lf-ballot-kicker">Dancer’s Choice Awards · 2026</p>
@@ -37,9 +37,6 @@
 <div class="lf-ballot-category-meta"><span>{{ 'Final results' if released else 'Paused' if c.paused else 'Select one' if c.open else 'Standings' }}</span>{% if can_vote and c.open %}<button type="button" class="lf-ballot-text" data-category="{{ c.id }}">Clear selection</button>{% endif %}</div>
 {% if c.description %}<details class="lf-ballot-info"><summary>About this category</summary><p>{{ c.description }}</p></details>{% endif %}
 {% for p in c.people %}
-{% if p.writein and not released and not c.runoff and (loop.first or not loop.previtem.writein) %}
-<p class="lf-ballot-category-meta"><strong>Write-in nominees</strong></p>
-{% endif %}
 <div class="lf-ballot-option">
 <div class="lf-ballot-choice">
 {% if not released and c.open %}
@@ -73,7 +70,7 @@
 <aside class="lf-ballot-sidebar">
 <section><h2>Voting ends</h2><strong class="lf-ballot-date">December 31</strong><p>11:59 PM · New York time</p></section>
 <section><h2>How to vote</h2><ol><li>Verify your email.</li><li>Choose your nominees.</li><li>Submit your ballot.</li></ol><p>Vote again every 24 hours. Skipped categories wait until your next ballot.</p></section>
-<section><h2>Standings</h2><p>Eligible write-ins appear separately on the ballot. Vote totals are revealed with official results.</p><p>First-place ties go to a 72-hour runoff.</p></section>
+<section><h2>Standings</h2><p>Write-ins appear alongside other nominees and are labeled Write-in. Vote totals are revealed with official results.</p><p>First-place ties go to a 72-hour runoff.</p></section>
 <a class="lf-ballot-text" href="{{ url_for('dca_nominations_closed',view='results') }}">Nomination archive ↗</a>
 </aside>
 </div>
