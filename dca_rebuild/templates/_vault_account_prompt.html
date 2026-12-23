@@ -19,7 +19,7 @@
 {% if account_verified %}
 <button id="vault-account-entry" type="button" data-verified="1" data-account-url="{{ url_for('vault_account') }}">Account</button>
 {% else %}
-<button id="vault-account-entry" type="button">Verify / Log in</button>
+<button id="vault-account-entry" type="button">Account</button>
 {% endif %}
 <dialog id="vault-account-dialog" aria-label="The LiteFeet Vault account">
 <button class="vault-account-close" type="button" aria-label="Dismiss login">×</button>
@@ -44,4 +44,4 @@
 {% endif %}
 </div>
 </dialog>
-<script defer src="{{ url_for('static', filename='js/vault-accounts.js', v='20261221-menu-login2') }}"></script>
+<script defer src="{{ url_for('static', filename='js/vault-accounts.js', v='20261223-account-utility1') }}"></script>
