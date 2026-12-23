@@ -24,7 +24,8 @@ from dca_rebuild.phase9e import NomineeQualificationReason9E
 from dca_rebuild.profile_claims import VaultProfileClaim
 from dca_rebuild.profile_owner_editor import VaultProfileEditRequest
 from dca_rebuild.profile_wall import VaultProfileWallPost
-from dca_rebuild.final_voting import START, now as final_voting_now, Candidate, WriteIn
+from dca_rebuild.final_voting import START, now as final_voting_now
+from dca_rebuild.dca_outreach import nomination_only_emails
 
 class VaultFeedbackReply(Base):
     __tablename__ = "vault_feedback_replies"
@@ -72,11 +73,6 @@ def _pending_review_summary(db):
         total += count
         if count:
             items.append({"name": name, "count": count, "url": url_for(endpoint, **kwargs)})
-    if final_voting_now() >= START:
-        count = db.query(Candidate).join(WriteIn, WriteIn.candidate_id == Candidate.id).filter(Candidate.active.is_(False), Candidate.disqualified_at.is_(None)).count()
-        if count:
-            total += count
-            items.append({"name": "DCA write-ins", "count": count, "url": url_for("admin_final_voting") + "#write-ins"})
     return total, items
 
 
@@ -120,6 +116,9 @@ def install_admin_workspace(app, ns):
         status = request.args.get("status", "all")
         if status not in ("all", "subscribed", "unknown", "suppressed", "outreach"):
             abort(400)
+        participation = request.args.get("participation", "all")
+        if participation not in ("all", "nomination_only"):
+            abort(400)
         page = max(1, request.args.get("page", 1, type=int))
         sql = """WITH sources AS (
             SELECT email, 'Registered account' AS source, 0 AS verified, 0 AS subscribed, 0 AS suppressed FROM archive_users
@@ -149,6 +148,7 @@ def install_admin_workspace(app, ns):
         bounced = json.loads(os.environ.get("VAULT_BOUNCED_CONTACTS_JSON", "[]"))
         with ns["SessionLocal"]() as db:
             rows = [dict(row) for row in db.execute(text(sql), {"historical": json.dumps(historical), "bounced": json.dumps(bounced)}).mappings()]
+            nomination_only = nomination_only_emails(db)
         # Only link identity fields through recorded email/account relationships.
         identity_sql = """WITH identities AS (
           SELECT lower(trim(v.email_address)) AS email, i.first_name, i.last_name, NULL::text AS dance_name, NULL::text AS location, NULL::text AS team
@@ -188,13 +188,14 @@ def install_admin_workspace(app, ns):
         filters = {"all": lambda r: True, "subscribed": lambda r: r["subscribed"] and not r["suppressed"],
                    "unknown": lambda r: not r["subscribed"] and not r["suppressed"],
                    "suppressed": lambda r: r["suppressed"], "outreach": is_outreach}
-        rows = [r for r in rows if filters[status](r) and (not location or location == r["location"]) and (not team or team == r["team"]) and any(q in str(r[f]).lower() for f in ("email","sources","first_name","last_name","dance_name","location","team"))]
+        nomination_only_count = sum(r["email"] in nomination_only for r in rows)
+        rows = [r for r in rows if filters[status](r) and (participation == "all" or r["email"] in nomination_only) and (not location or location == r["location"]) and (not team or team == r["team"]) and any(q in str(r[f]).lower() for f in ("email","sources","first_name","last_name","dance_name","location","team"))]
         rows.sort(key=lambda r: str(r[sort]).casefold(), reverse=direction=="desc")
         matching_emails = [r["email"] for r in rows if not r["suppressed"]]
         total = len(rows)
         pages = max(1, (total + 24) // 25)
         page = min(page, pages)
-        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows[(page-1)*25:page*25], q=q, status=status, total=total, page=page, pages=pages, sort=sort, direction=direction, location=location, team=team, demographic_counts=demographic_counts, matching_emails=matching_emails, csrf_token=_admin_token()))
+        response = app.make_response(render_template("admin_communications.html", stats=stats, rows=rows[(page-1)*25:page*25], q=q, status=status, total=total, page=page, pages=pages, sort=sort, direction=direction, location=location, team=team, demographic_counts=demographic_counts, matching_emails=matching_emails, participation=participation, nomination_only_count=nomination_only_count, csrf_token=_admin_token()))
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
