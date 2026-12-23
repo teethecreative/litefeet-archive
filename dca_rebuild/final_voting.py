@@ -111,6 +111,15 @@ def writein_candidate(db,c,value):
     db.flush()
     return p
 
+def eligible_ballot_candidate(db,c,pid):
+    """An active write-in can be selected like any other candidate in regular voting."""
+    p=db.get(Candidate,pid)
+    if not p or p.category_id!=c.id or not p.active or p.disqualified_at:
+        return None
+    if c.runoff_round and not p.runoff:
+        return None
+    return p
+
 def activate_pending_writeins(db):
     """Automatically include prior unreviewed write-ins, preserving rejections and votes."""
     changed = db.query(Candidate).filter(
@@ -161,10 +170,10 @@ def rows(db,e,t,admin=False):
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
         writein_ids={row[0] for row in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
         if c.runoff_round and not e.released:people=[p for p in people if p.runoff]
-        elif not admin and not e.released:
-            # During regular voting, write-in names must not influence other voters.
-            people=[p for p in people if p.id not in writein_ids]
-        people.sort(key=lambda p:(-totals.get(p.id,0),p.position))
+        # Keep write-ins visible in their own group during regular voting.
+        group_writeins=not admin and not e.released and not c.runoff_round
+        people.sort(key=lambda p:((p.id in writein_ids) if group_writeins else False,
+                                  -totals.get(p.id,0),p.position))
         ranked=[];last=None;rank=0
         for i,p in enumerate(people,1):
             count=totals.get(p.id,0)
@@ -234,8 +243,8 @@ def install_final_voting(app,ns):
                     else:
                         try:pid=int(values[0])
                         except ValueError:abort(400)
-                        p=db.get(Candidate,pid)
-                        if not p or p.category_id!=cid or not p.active or p.disqualified_at or (c.runoff_round and not p.runoff) or (not c.runoff_round and db.get(WriteIn,pid)):abort(400,"Invalid finalist.")
+                        p=eligible_ballot_candidate(db,c,pid)
+                        if not p:abort(400,"Invalid finalist.")
                     selected.append((c,p))
                 if not selected:abort(400,"Select at least one nominee.")
                 # The election row lock serializes ballot validation on PostgreSQL.

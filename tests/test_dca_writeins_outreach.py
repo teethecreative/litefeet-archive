@@ -7,7 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from dca_rebuild.dca_outreach import nomination_only_emails
 from dca_rebuild.final_voting import (
     TABLES, Election, Category, Candidate, WriteIn, Ballot, Vote,
-    activate_pending_writeins, writein_candidate, rows, tally,
+    activate_pending_writeins, writein_candidate, eligible_ballot_candidate, rows, tally,
 )
 from dca_rebuild.models import Base
 
@@ -51,7 +51,15 @@ class AutomaticWriteInTests(unittest.TestCase):
         self.assertFalse(removed.active)
         self.assertFalse(reserve.active)
         self.assertEqual(tally(self.db)[pending.id],1)
-        self.assertEqual([p["name"] for p in rows(self.db,self.election,datetime(2026,12,23))[0]["people"]],["Finalist"])
+        public=rows(self.db,self.election,datetime(2026,12,23))[0]["people"]
+        self.assertEqual([p["name"] for p in public],["Finalist","Pending"])
+        self.assertEqual([p["writein"] for p in public],[False,True])
+        self.assertTrue(all(p["total"] is None for p in public))
+        self.assertEqual(eligible_ballot_candidate(self.db,self.category,pending.id).id,pending.id)
+        self.assertIsNone(eligible_ballot_candidate(self.db,self.category,removed.id))
+        self.category.runoff_round=1
+        self.assertIsNone(eligible_ballot_candidate(self.db,self.category,pending.id))
+        self.category.runoff_round=0
         self.assertEqual([p["name"] for p in rows(self.db,self.election,datetime(2026,12,23),admin=True)[0]["people"]],["Pending","Finalist"])
         self.election.released=True
         self.assertEqual([p["name"] for p in rows(self.db,self.election,datetime(2027,1,2))[0]["people"]],["Pending","Finalist"])
