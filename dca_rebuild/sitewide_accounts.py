@@ -177,7 +177,7 @@ def install_sitewide_accounts(app, factory, private_hash):
         who = verified_nominator_hash()
         code_at = session.get(SESSION_CODE_AUTH_AT)
         if not who or not isinstance(code_at, int) or not 0 <= int(time.time()) - code_at <= 600:
-            return redirect(url_for("dca_verify_email", next="/"), code=303)
+            return redirect(url_for("dca_verify_email", next=safe_return(session.get("lfv_account_return"))), code=303)
         target = safe_return(session.get("lfv_account_return"))
         if request.method == "POST":
             _validate_csrf()
