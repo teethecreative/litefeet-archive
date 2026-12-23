@@ -19,20 +19,28 @@
     const u = local(value, base);
     return u && paths.has(u.pathname) ? u : null;
   }
-  // Account is a separate utility. Opening navigation never opens authentication.
+  // Keep account access in the sidebar without opening the form automatically.
   function placeEntry() {
-    const footer = document.querySelector('.ledger-footer-bottom, .site-footer, .ledger-footer');
-    if (footer) footer.appendChild(entry);
-    else {
+    const target = document.querySelector('.lfv-sidebar-tools') ||
+      document.querySelector('.ledger-footer-bottom, .site-footer, .ledger-footer');
+    if (target) {
+      const previous = entry.parentElement;
+      target.appendChild(entry);
+      if (previous && previous.classList.contains('vault-account-utility') && !previous.children.length) previous.remove();
+    } else if (!entry.closest('.vault-account-utility')) {
       const utility = document.createElement('div');
       utility.className = 'vault-account-utility';
       document.body.appendChild(utility);
       utility.appendChild(entry);
     }
   }
+  document.addEventListener('lfv:sidebar-ready', placeEntry);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', placeEntry);
   else placeEntry();
-  function show() { if (!dialog.open) dialog.show(); }
+  function show() {
+    document.dispatchEvent(new Event('lfv:close-sidebar'));
+    if (!dialog.open) dialog.show();
+  }
   function close() { if (!busy && dialog.open) dialog.close(); }
   function message(text) { feedback.textContent = text || ""; feedback.hidden = !text; }
   function timezone() {
