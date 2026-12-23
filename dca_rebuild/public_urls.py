@@ -103,7 +103,7 @@ def nominee_href(category, nominee, categories):
 
 def install_clean_public_urls(app, session_factory):
     """Register clean display routes without changing existing records or POSTs."""
-    from flask import abort, current_app, redirect, request, g
+    from flask import abort, current_app, redirect, request, g, url_for
     from dca_rebuild.archive_catalog import all_records
     from dca_rebuild.music_batch_catalog import combined_releases
     from dca_rebuild.music_public import full_date, music_duration
