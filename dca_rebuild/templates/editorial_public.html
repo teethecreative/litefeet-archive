@@ -7,6 +7,7 @@
   <header class="ed-masthead">
     <p class="ed-kicker">THE LITEFEET VAULT</p>
     <h1>Editorial</h1>
+    <a class="ed-text-action" href="{{ url_for('editorial_submit') }}">Submit a proposal or write-up</a>
     <p class="ed-deck">Stories, voices and developments shaping LiteFeet culture. Explore the people, music, history and ideas behind the movement.</p>
     {% if can_manage %}<a class="ed-text-action" href="{{ url_for('vault_writeups_admin') }}">Open Editorial Studio <span aria-hidden="true">→</span></a>{% endif %}
   </header>

@@ -1,5 +1,6 @@
 <header class="lock-hero">
   <p class="vault-kicker">The LiteFeet Card Battle Game</p>
+  <p class="lock-beta-notice" role="note"><strong>Beta testing</strong> · The rules and card library are still being tested. Your feedback helps improve the game.</p>
   <h1>Lock In</h1>
   <p>Build a round the way you’d build one on the floor. Pick your dancer, find the right track, and put your moves together before you call “locked in.” Lock In brings LiteFeet dancers, songs, moves, and battle spaces to the table.</p>
 </header>
@@ -186,6 +187,19 @@
   <script id="lock-card-catalog" type="application/json">{{ card_catalog|tojson }}</script>
   <script id="lock-restrictions" type="application/json">{{ card_restrictions|tojson }}</script>
 </section>
+<button type="button" id="lock-end-test">Finish testing and give feedback</button>
+<section id="lock-feedback" hidden tabindex="-1">
+  <h2>Game feedback</h2><p>Optional and anonymous. You can replay at any time.</p>
+  <form id="lock-feedback-form" action="{{ url_for('vault_lock_feedback') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ lock_card_csrf }}">
+    <label>Rating <select name="rating" required><option value="">Choose a rating</option>{% for n in range(1,6) %}<option value="{{ n }}">{{ n }} / 5</option>{% endfor %}</select></label>
+    <label>Category <select name="category" required>{% for c in ['Gameplay','Difficulty','Bugs','Usability'] %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Comments (optional) <textarea name="message" maxlength="2000"></textarea></label>
+    <button type="submit">Send feedback</button><button type="button" id="lock-feedback-close">Dismiss</button>
+    <p role="status" id="lock-feedback-status"></p>
+  </form>
+</section>
+<script defer src="{{ url_for('static', filename='js/lock-in-feedback.js') }}"></script>
 <section id="join"><h2>Be part of Lock In</h2>
   <p>Dancers can pitch five stats, their strongest stat, a signature move, and what it should do in a battle. Song suggestions include producer credit and a proposed Common, Rare, or Legendary level. You can also suggest an arena, explain a team or song connection, or volunteer to playtest.</p>
   <p>Email Tee with your LiteFeet name and what you’d like to contribute. Mention if you want to review your card before it’s finalized.</p>

@@ -21,9 +21,12 @@ class CalendarBirthday(Base):
 
 def birthdays_in_month(factory, month):
     with factory() as db:
-        return [dict(name=row.display_name, day=row.day) for row in
-                db.query(CalendarBirthday).filter(CalendarBirthday.month == month)
-                .order_by(CalendarBirthday.day, CalendarBirthday.display_name).all()]
+        from dca_rebuild.profile_wall import VaultProfileWallOwner
+        rows = db.query(CalendarBirthday).filter(CalendarBirthday.month == month).order_by(
+            CalendarBirthday.day, CalendarBirthday.display_name).all()
+        owners = dict(db.query(VaultProfileWallOwner.verified_email_hash, VaultProfileWallOwner.profile_href)
+                      .filter(VaultProfileWallOwner.revoked_at.is_(None)).order_by(VaultProfileWallOwner.profile_href).all())
+        return [dict(name=row.display_name, day=row.day, profile=owners.get(row.identity)) for row in rows]
 
 
 def install_calendar_birthdays(app, ns):
@@ -64,6 +67,9 @@ def install_calendar_birthdays(app, ns):
                     row = CalendarBirthday(identity=identity)
                     db.add(row)
                 row.display_name, row.month, row.day = name, month, day
+                from dca_rebuild.visitor_actions import record_action
+                db.commit()
+                record_action(factory, "Birthday updated")
                 flash("Your birthday was added to the calendar.")
                 today = datetime.now(ZoneInfo("America/New_York")).date()
                 year = today.year + (month < today.month)

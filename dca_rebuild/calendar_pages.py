@@ -149,6 +149,15 @@ def install_calendar_pages(app, ns):
                 row = []
         if row:
             weeks.append(row + [None] * (7 - len(row)))
+        selected_event = None
+        event_key = request.args.get("event", "")
+        if event_key:
+            if not selected_day:
+                abort(400, "Select an event date")
+            selected_event = next((event for day in visible_days for event in day["events"]
+                                   if event["href"].rsplit("/", 1)[-1] == event_key), None)
+            if selected_event is None:
+                abort(404)
         prev_month = _shift_month(selected, -1)
         next_month = _shift_month(selected, 1)
         return render_template(
@@ -157,6 +166,8 @@ def install_calendar_pages(app, ns):
             visible_days=visible_days,
             visible_count=visible_count,
             selected_day=selected_day,
+            selected_event=selected_event,
+            calendar_actions=_calendar_actions(selected_event) if selected_event else None,
             weeks=weeks,
             selected_month=selected,
             month_heading=selected.strftime("%B %Y"),

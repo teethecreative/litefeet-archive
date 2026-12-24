@@ -21,11 +21,13 @@
 <label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="username" maxlength="254" required>
 <label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" maxlength="128" required>
 <label class="remember"><input type="checkbox" name="remember" value="1"> Remember me on this browser for 14 days</label>
+<label class="remember"><input type="checkbox" name="shared_browser" value="1"> This is a shared or public computer</label>
 <button type="submit">Log in</button></form>
 <p><a href="{{ url_for('dca_verify_email', next=next_path) }}">Use an email verification code instead</a></p>
 <form method="post" action="{{ url_for('vault_account_reset') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_path }}"><button type="submit">Forgot password?</button></form>
 {% else %}
 <h1>Your account</h1><p>Your email is verified.</p>
+<p><a href="{{ url_for('vault_calendar_birthday') }}">Edit or remove birthday</a></p>
 <form method="post" action="{{ url_for('vault_account_reset') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Create or change password</button></form>
 <form method="post" action="{{ url_for('vault_account_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Log out</button></form>
 {% endif %}

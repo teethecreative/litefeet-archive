@@ -1,0 +1,62 @@
+{% extends "editorial_base.html" %}
+{% block title %}Editorial submissions | The LiteFeet Vault{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/editorial-studio.css') }}">
+<section class="ed-studio">
+<h1>{{ 'Editorial submissions' if admin else 'Submit to Editorial' }}</h1>
+{% if admin %}
+<p><a href="{{ url_for('vault_writeups_admin') }}">Back to Editorial Studio</a></p>
+{% for item in rows %}
+<article class="ed-panel"><h2>{{ item.title }}</h2><p>{{ item.kind|title }} · {{ item.status|replace('_',' ')|title }} · {{ item.author }}</p>
+<div>{{ item.body|safe }}</div><p>Sources · {{ item.sources }}</p>
+{% if item.note %}<p>Review note · {{ item.note }}</p>{% endif %}
+{% if item.status in ('submitted','review','revision_requested') %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="id" value="{{ item.id }}">
+<label>Editorial note<textarea name="note" maxlength="2000"></textarea></label>
+<button name="action" value="review">Mark under review</button>
+<button name="action" value="revision_requested">Request revision</button>
+<button name="action" value="approved">Approve</button>
+<button name="action" value="rejected" onclick="return confirm('Reject this submission?')">Reject</button></form>
+{% endif %}</article>
+{% else %}<p>No submissions yet.</p>{% endfor %}
+{% else %}
+<p>Send an article proposal or completed write-up. Drafts remain private until editorial review.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if request.args.get('saved') %}<p role="status">Your submission was saved.</p>{% endif %}
+<form method="post" id="editorial-intake-form">
+<input type="hidden" name="csrf_token" value="{{ csrf }}">
+<label>Submission type<select name="kind" id="intake-kind"><option value="proposal" {% if row.get('kind')=='proposal' %}selected{% endif %}>Article proposal</option><option value="writeup" {% if row.get('kind')=='writeup' %}selected{% endif %}>Completed write-up</option></select></label>
+<label>Title<input name="title" maxlength="250" required value="{{ row.get('title','') }}"></label>
+<label>Public name or pseudonym<input name="author" maxlength="100" required value="{{ row.get('author','') }}"></label>
+<label>Category<input name="category" list="intake-categories" maxlength="60" required value="{{ row.get('category','') }}"></label><datalist id="intake-categories">{% for category in categories %}<option value="{{ category }}">{% endfor %}</datalist>
+<label id="intake-body-label" for="intake-editor">Proposal outline</label>
+<div class="intake-toolbar" hidden><button type="button" data-command="bold">Bold</button><button type="button" data-command="italic">Italic</button><button type="button" data-command="insertUnorderedList">List</button><button type="button" id="intake-link">Add link</button><button type="button" id="intake-url-image">Image URL</button><label>Upload image<input type="file" id="intake-upload" accept="image/jpeg,image/png,image/webp"></label></div>
+<textarea name="body" id="intake-source" rows="12">{{ row.get('body','') }}</textarea>
+<div id="intake-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="intake-body-label" hidden></div>
+<p id="intake-image-status" role="status"></p>
+<label>Sources and citations<textarea name="sources" maxlength="10000" rows="4">{{ row.get('sources','') }}</textarea></label>
+<button name="action" value="draft">Save draft</button><button name="action" value="submit">Submit for review</button>
+</form>
+<h2>Your submissions</h2><ul>{% for draft in drafts %}<li>{{ draft.title }} · {{ draft.status|replace('_',' ')|title }} {% if draft.note %} · {{ draft.note }}{% endif %} {% if draft.status in ('draft','revision_requested') %}<a href="{{ url_for('editorial_submit',draft=draft.id) }}">Edit</a>{% endif %}</li>{% else %}<li>No saved drafts.</li>{% endfor %}</ul>
+<script>
+(function(){
+ const form=document.getElementById('editorial-intake-form'),src=document.getElementById('intake-source'),editor=document.getElementById('intake-editor');
+ editor.innerHTML=src.value;src.hidden=true;editor.hidden=false;document.querySelector('.intake-toolbar').hidden=false;
+ const kind=document.getElementById('intake-kind'),label=document.getElementById('intake-body-label');
+ function sync(){label.textContent=kind.value==='proposal'?'Proposal outline':'Article text';}kind.onchange=sync;sync();
+ document.querySelectorAll('[data-command]').forEach(b=>b.onclick=()=>{editor.focus();document.execCommand(b.dataset.command);});
+ function safeUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:null;}catch(_){return null;}}
+ document.getElementById('intake-link').onclick=()=>{const u=safeUrl(prompt('Link URL')||'');if(u){editor.focus();document.execCommand('createLink',false,u);}};
+ document.getElementById('intake-url-image').onclick=()=>{const u=safeUrl(prompt('Image URL')||'');if(u){editor.focus();document.execCommand('insertImage',false,u);}};
+ document.getElementById('intake-upload').onchange=async e=>{
+   if(!e.target.files[0])return;const data=new FormData();data.append('image',e.target.files[0]);data.append('csrf_token',form.elements.csrf_token.value);
+   const status=document.getElementById('intake-image-status');status.textContent='Uploading…';
+   try{const r=await fetch('{{ url_for("editorial_intake_image") }}',{method:'POST',body:data});const result=await r.json();if(!r.ok)throw Error(result.error);editor.focus();document.execCommand('insertImage',false,result.url);status.textContent='Image added.';}catch(_){status.textContent='Unable to upload image.';}
+ };
+ form.addEventListener('submit',()=>{src.value=editor.innerHTML;});
+})();
+</script>
+<style>#intake-editor{min-height:240px;border:1px solid #888;padding:12px}#editorial-intake-form label{display:block;margin:10px 0}#editorial-intake-form :is(input:not([type=hidden]),select,textarea){max-width:100%;box-sizing:border-box}.intake-toolbar:not([hidden]){display:flex;gap:8px;flex-wrap:wrap}#intake-editor img{max-width:100%}</style>
+{% endif %}
+</section>
+{% endblock %}

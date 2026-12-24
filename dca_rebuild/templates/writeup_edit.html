@@ -38,6 +38,7 @@
 <h1>{{ 'Edit' if article.id else 'Create' }} Write-Up</h1>
 <div class="wu-status">Status · {{ article.status|title }}{% if request.args.get('saved') %} · Saved{% endif %}</div>
 </div>
+{% if meta.get("review_note") %}<p role="status">Editorial review · {{ meta.review_note }}</p>{% endif %}
 {% if error %}<p class="wu-error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" enctype="multipart/form-data" id="writeup-form">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -89,7 +90,7 @@
 {% if article.status=='published' %}<button name="action" value="save">Save changes</button>{% if role=='owner' %}<button name="action" value="draft">Unpublish</button>{% endif %}
 {% else %}<button name="action" value="draft">Save draft</button>{% if role=='owner' %}<button name="action" value="publish">Publish</button><button name="action" value="schedule">Schedule</button>{% else %}<button name="action" value="submit">Submit for review</button>{% endif %}{% endif %}
 <button name="action" value="preview">Preview</button>
-{% if article.id and role=='owner' %}<button name="action" value="delete" formnovalidate onclick="return confirm('Permanently delete this write-up?')">Delete</button>{% endif %}
+{% if article.id and role=='owner' %}{% if article.status=='archived' %}<button name="action" value="restore" formnovalidate>Restore as draft</button>{% else %}<button name="action" value="delete" formnovalidate onclick="return confirm('Archive this write-up? You can restore it later.')">Archive</button>{% endif %}{% endif %}
 </div>
 </section>
 </form>

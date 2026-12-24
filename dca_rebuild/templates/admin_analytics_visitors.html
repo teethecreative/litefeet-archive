@@ -78,7 +78,7 @@ href="{{ url_for('static', filename='css/dca.css') }}">
         <label>
             SEARCH EMAIL, SESSION OR PAGE
             <input name="q" value="{{ search }}"
-                   placeholder="Email, session ID or page">
+                   placeholder="Email, U001 or page">
         </label>
         <label>
             TRAFFIC TYPE
@@ -93,6 +93,13 @@ href="{{ url_for('static', filename='css/dca.css') }}">
                 <option value="{{ kind }}" {% if traffic == kind %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
+        </label>
+        <label>IDENTITY
+            <select name="identity">{% for value,label in [('all','All'),('verified','Verified'),('maybe','Maybe'),('anonymous','Anonymous')] %}
+            <option value="{{ value }}" {% if identity_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </label>
+        <label>ACTIVITY
+            <select name="activity"><option value="all">All visits</option><option value="actions" {% if activity_filter == 'actions' %}selected{% endif %}>Meaningful actions</option></select>
         </label>
         <label>
             SORT BY
@@ -135,8 +142,8 @@ href="{{ url_for('static', filename='css/dca.css') }}">
             <tbody>
             {% for visitor in visitors %}
                 <tr>
-                    <td>{% if visitor.traffic_type == "human" and linked_emails.get(visitor.visitor_id) %}<a class="visitor-email" href="mailto:{{ linked_emails[visitor.visitor_id] }}">{{ linked_emails[visitor.visitor_id] }}</a><br>{% endif %}<code>{{ visitor.visitor_id[:12] }}…</code></td>
-                    <td>{{ visitor.traffic_type|upper }}</td>
+                    <td>{% if visitor.traffic_type == "human" and linked_emails.get(visitor.visitor_id) %}<a class="visitor-email" href="mailto:{{ linked_emails[visitor.visitor_id] }}">{{ linked_emails[visitor.visitor_id] }}</a><br>{% endif %}<code>{{ numbers.get(visitor.visitor_id, "Unassigned") }}</code></td>
+                    <td>{{ identity_states.get(visitor.visitor_id, "Anonymous") }}</td>
                     <td>{{ visitor.views }}</td>
                     <td>{{ visitor.visits }}</td>
                     <td>
@@ -154,7 +161,7 @@ href="{{ url_for('static', filename='css/dca.css') }}">
                         ) }}
                     </td>
                     <td>
-                        <a href="{{ url_for(
+                        <a data-visitor-details href="{{ url_for(
                             'admin_analytics_visitor',
                             visitor_id=visitor.visitor_id, traffic=visitor.traffic_type
                         , start=date_scope.start_day.isoformat() if date_scope else None, end=date_scope.end_day.isoformat() if date_scope else None) }}">VIEW ACTIVITY →</a>
@@ -174,7 +181,7 @@ href="{{ url_for('static', filename='css/dca.css') }}">
         <a href="{{ url_for(
             'admin_analytics_visitors',
             page=page-1, sort=sort, q=search,
-            min_views=minimum, traffic=traffic
+            min_views=minimum, traffic=traffic, identity=identity_filter, activity=activity_filter
         , start=date_scope.start_day.isoformat() if date_scope else None, end=date_scope.end_day.isoformat() if date_scope else None) }}">← PREVIOUS</a>
         {% endif %}
         <span>PAGE {{ page }} OF {{ total_pages }}</span>
@@ -182,12 +189,28 @@ href="{{ url_for('static', filename='css/dca.css') }}">
         <a href="{{ url_for(
             'admin_analytics_visitors',
             page=page+1, sort=sort, q=search,
-            min_views=minimum, traffic=traffic
+            min_views=minimum, traffic=traffic, identity=identity_filter, activity=activity_filter
         , start=date_scope.start_day.isoformat() if date_scope else None, end=date_scope.end_day.isoformat() if date_scope else None) }}">NEXT →</a>
         {% endif %}
     </div>
 </section>
 </main>
   <script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script> <!-- LFV_SITEWIDE_V1 -->
+<aside id="visitor-detail-panel" hidden aria-label="Visitor activity"><button type="button" id="visitor-detail-close">Close</button><div id="visitor-detail-content"></div></aside>
+<script>
+(function(){
+ const panel=document.getElementById('visitor-detail-panel'), content=document.getElementById('visitor-detail-content');
+ document.querySelectorAll('[data-visitor-details]').forEach(link=>link.addEventListener('click',async e=>{
+   if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+   e.preventDefault(); panel.hidden=false;content.textContent='Loading activity…';
+   try { const response=await fetch(link.href);if(!response.ok)throw Error();const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+     const main=doc.querySelector('main');if(!main)throw Error();content.replaceChildren(document.importNode(main,true));
+   }catch(_){content.textContent='Unable to load activity.';}
+ }));
+ document.getElementById('visitor-detail-close').onclick=()=>{panel.hidden=true;};
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')panel.hidden=true;});
+})();
+</script>
+<style>#visitor-detail-panel{position:fixed;inset:0 0 0 auto;width:min(540px,100vw);overflow:auto;background:Canvas;color:CanvasText;z-index:7000;padding:20px;box-shadow:0 0 20px #0003;box-sizing:border-box}#visitor-detail-panel main{width:100%!important;padding:0!important}#visitor-detail-panel[hidden]{display:none!important}</style>
 </body>
 </html>

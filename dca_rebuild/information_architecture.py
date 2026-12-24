@@ -10,6 +10,7 @@ from dca_rebuild.models import LedgerEra, BetaChangelog, VaultArchiveVerificatio
 from dca_rebuild.public_site_updates import PUBLIC_SITE_UPDATES
 from dca_rebuild.archive_history_guide import load_history_guide
 from dca_rebuild.lock_in import practice_view, published_music_cards
+from dca_rebuild.email_verification import verified_nominator_hash
 from dca_rebuild.timeline_catalog import timeline_browse, timeline_payload
 from dca_rebuild.upcoming_calendar import upcoming_calendar
 from dca_rebuild.archive_recovery import recovery_review
@@ -30,7 +31,7 @@ SECTION_CATALOG = (
     ('archive', 'The Archive', '/archive', True),
     ('people', 'People & Teams', '/archive/people', True),
     ('timeline', 'History & Timeline', '/archive/timeline', True),
-    ('calendar', 'Upcoming Calendar', '/calendar', True),
+    ('events', 'Events', '/submit?category=gathering', True),
     ('awards', 'Awards & Recognition', '/awards', True),
     ('lock-in', 'Lock In Card Battle Game', '/archive/lock-in', True),
     ('music', 'Music', '/litefeet-music', True),
@@ -76,6 +77,8 @@ def install_information_architecture(app, ns):
             'awards': [dict(label="Dancer’s Choice Awards", href='/awards/dancers-choice'),
                        dict(label='LiteFeet Awards', href='/awards/litefeet-awards'),
                        dict(label='HypeItUpTV Awards', href='/awards/hypeitup')],
+            'events': [dict(label='Submit an event', href='/submit?category=gathering'),
+                       dict(label='World Record Attempt', href='/world-record')],
             'about': [],
         }
         path = request.path
@@ -83,7 +86,7 @@ def install_information_architecture(app, ns):
             'people' if path.startswith('/archive/people') else
             'timeline' if path.startswith(('/archive/timeline', '/archive/history', '/archive/records')) else
             'lock-in' if path.startswith('/archive/lock-in') else
-            'calendar' if path.startswith(('/calendar', '/events')) else
+            'events' if path.startswith(('/calendar', '/events', '/world-record')) else
             'awards' if path.startswith(('/awards', '/dca', '/litefeet-awards', '/hypeitup-awards')) else
             'editorial' if path.startswith('/editorial') else
             'music' if path.startswith('/litefeet-music') else
@@ -259,7 +262,31 @@ def install_information_architecture(app, ns):
         if 'lock_card_csrf' not in session:
             session['lock_card_csrf'] = secrets.token_urlsafe(32)
         return section_page('lock-in', lock_card_csrf=session['lock_card_csrf'],
+                            lock_verified=bool(verified_nominator_hash()),
                             **practice_view(request.args, extra_songs=published_music_cards(ns['engine'])))
+
+    @app.post('/archive/lock-in/feedback', endpoint='vault_lock_feedback')
+    def lock_feedback():
+        from dca_rebuild.models import BetaFeedback
+        token = request.form.get('csrf_token', '')
+        expected = session.get('lock_card_csrf', '')
+        if not expected or not secrets.compare_digest(token, expected):
+            abort(400)
+        if session.get('lock_feedback_sent'):
+            return jsonify(error='Feedback was already sent for this session.'), 429
+        rating = request.form.get('rating', '')
+        category = request.form.get('category', '')
+        message = request.form.get('message', '').strip()
+        if rating not in ('1','2','3','4','5') or category not in ('Gameplay','Difficulty','Bugs','Usability') or len(message) > 2000:
+            return jsonify(error='Choose a rating and category.'), 400
+        with ns['SessionLocal'].begin() as db:
+            db.add(BetaFeedback(email='Anonymous', feature_key='lock_in',
+                feedback_type=category.lower(), message=f'Rating: {rating}/5 · {category}\n{message}',
+                page_path='/archive/lock-in', status='new'))
+        from dca_rebuild.visitor_actions import record_action
+        record_action(ns['SessionLocal'], 'Lock In feedback submitted')
+        session['lock_feedback_sent'] = True
+        return jsonify(message='Thank you for your feedback.')
 
     @app.post('/archive/lock-in/card-requests', endpoint='vault_lock_in_card_request')
     def lock_in_card_request():

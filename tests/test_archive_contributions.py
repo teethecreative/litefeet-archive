@@ -130,7 +130,7 @@ def test_general_submit_two_step_dropdown_is_sorted_by_category(website):
     parser = PickerParser()
     parser.feed(html)
     assert parser.options["lfv-submit-category-select"] == [
-        ("", None), ("archive", None), ("gathering", None)
+        ("", None), ("archive", None), ("gathering", None), ("birthday", None)
     ]
     expected_archive = [
         (f"archive:{value}", "archive")

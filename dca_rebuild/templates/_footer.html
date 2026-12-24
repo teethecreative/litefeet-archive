@@ -1,86 +1,18 @@
-<footer class="ledger-footer">
-    <div class="ledger-footer-inner">
-
-        <div class="ledger-footer-brand">
-            <a href="{{ url_for('index') }}">
-                THE LITEFEET VAULT
-            </a>
-
-            <p>
-                Preserving LiteFeet culture, history and community knowledge.
-            </p>
-        </div>
-
-        <div class="ledger-footer-newsletter">
-            <div class="ledger-footer-heading">
-                STAY UPDATED
-            </div>
-
-            <p>
-                Get updates from The LiteFeet Vault.
-            </p>
-
-            <form
-                class="ledger-newsletter-form"
-                id="ledger-newsletter-form"
-                action="{{ url_for('newsletter_subscribe') }}"
-                method="post"
-            >
-                <label
-                    class="sr-only"
-                    for="ledger-newsletter-email"
-                >
-                    Email address
-                </label>
-
-                <input
-                    id="ledger-newsletter-email"
-                    name="email"
-                    type="email"
-                    autocomplete="email"
-                    placeholder="EMAIL ADDRESS"
-                    required
-                >
-
-                <button type="submit">
-                    SUBSCRIBE
-                </button>
-            </form>
-
-            <p
-                class="ledger-newsletter-message"
-                id="ledger-newsletter-message"
-                aria-live="polite"
-            ></p>
-        </div>
-
-        <div class="ledger-footer-links">{% for item in vault_navigation %}<a href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
-        <a href="{{ url_for('vault_world_record') }}">World Record Attempt</a>
-        <a class="lfv-footer-admin-link" href="{{ url_for('admin_dashboard') }}">Admin{% if session.get('ledger_admin_authenticated') %} console{% endif %}</a>
-        </div>
-
+<footer class="ledger-footer" id="vault-footer">
+    <div class="vault-footer-utilities">
+      <section class="ledger-footer-newsletter" aria-label="Newsletter">
+        <div class="ledger-footer-heading">Newsletter</div>
+        <form class="ledger-newsletter-form" id="ledger-newsletter-form" action="{{ url_for('newsletter_subscribe') }}" method="post">
+          <label class="sr-only" for="ledger-newsletter-email">Email address</label>
+          <input id="ledger-newsletter-email" name="email" type="email" autocomplete="email" placeholder="Email address" required>
+          <button type="submit">Subscribe</button>
+        </form>
+        <p id="ledger-newsletter-message" role="status"></p>
+      </section>
+      <a class="vault-privacy-link" href="{{ url_for('analytics_preferences') }}">Privacy &amp; Analytics</a>
+      <a class="lfv-footer-admin-link" href="{{ url_for('admin_dashboard') }}">Admin</a>
     </div>
-
-    <div class="ledger-footer-bottom">
-        <span>© {{ current_year }} The LiteFeet Vault</span>
-        <a href="{{ url_for('analytics_preferences') }}">Privacy &amp; Analytics</a>
-
-        <span>
-            Built to document the culture.
-        </span>
-    </div>
-
-    <div class="ledger-footer__beta">
-        {% if session.get("ledger_beta_active") %}
-            <a href="{{ url_for('beta_home') }}">
-                BETA MODE
-            </a>
-        {% else %}
-            <a href="{{ url_for('beta_home') }}">
-                ENTER BETA MODE
-            </a>
-        {% endif %}
-    </div>
+    <small>© {{ current_year }} The LiteFeet Vault</small>
 </footer>
 
 <script>
