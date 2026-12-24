@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 43547)
-Total output lines: 5496
-
 import re
 from functools import wraps
 from datetime import datetime, timedelta
@@ -1829,7 +1826,1585 @@ def admin_round1_archive():
                 "source": "NEW",
                 "yes": shortlisted["yes"] if shortlisted else None,
                 "no": shortlisted["no"] if shortlisted else None,
-                "description": suggestion.descript…13547 tokens truncated…dback")
+                "description": suggestion.description,
+                "selected": shortlisted["selected"] if shortlisted else False,
+                "can_include": bool(shortlisted),
+                "status": suggestion.moderation_status,
+                "category_id": None, "suggestion_id": suggestion.id,
+            })
+        category_rows.sort(key=lambda row: (row["name"].casefold(), row["key"]))
+
+        # A curated, saved first 25 may launch before final category-method voting.
+        # This order is only a suggestion; the administrator chooses exactly 25.
+        first25_candidates = [item for item in shortlist if item["selected"]]
+        first25_candidates.sort(key=lambda item: (
+            -(item["yes"] or 0), -((item["yes"] or 0) - (item["no"] or 0)),
+            item["name"].casefold(),
+        ))
+        first25_complete = [item for item in first25_candidates
+                            if (item.get("description") or "").strip()]
+        first25_default_keys = {item["key"] for item in first25_candidates[:25]}
+        first25_official_count = db.query(DCACategory).filter_by(
+            edition_id=edition.id, status="official"
+        ).count()
+        first25_publish_locked = bool(first25_official_count or edition.phase == "nominations" or ballot_opened)
+        return render_template(
+            "admin_round1.html",
+            submission_count=submission_count,
+            suggestion_count=suggestion_count,
+            threshold=threshold,
+            return_results=return_results,
+            suggestions=suggestions,
+            suggestion_vote_groups=dca_new_category_groups(db, edition.id),
+            shortlist=shortlist,
+            category_rows=category_rows,
+            first25_candidates=first25_candidates,
+            first25_default_keys=first25_default_keys,
+            first25_complete_count=len(first25_complete),
+            first25_official_count=first25_official_count,
+            first25_publish_locked=first25_publish_locked,
+            first25_host_enabled=os.environ.get("DCA_2026_NOMINATIONS_ENABLED") == "true",
+            final_review=final_review,
+            finalization_readiness=finalization_readiness,
+            ballot_prepared=ballot_prepared,
+            ballot_opened=ballot_opened,
+            ballot_category_count=ballot_category_count,
+            final_review_has_duplicates=final_review_has_duplicates,
+            method_counts=method_counts,
+            method_labels=method_labels,
+            merge_targets=merge_targets,
+            voter_activity=voter_activity,
+            historical_unknown_count=historical_unknown_count,
+        )
+
+    finally:
+        db.close()
+
+# ============================================================
+# DCA ROUND 1 — BUILD ROUND 2 BALLOT
+# ============================================================
+
+
+def dca_eligible_draft_entries(db, current, historical):
+    """Canonical, eligible draft keys and category metadata."""
+    entries = {}
+    for category in db.query(DCACategory).filter_by(edition_id=historical.id).all():
+        entries[f"returning:{category.id}"] = {
+            "name": category.name, "description": category.description,
+            "source_type": "returning", "source_category_id": category.id,
+        }
+    for group in dca_new_category_groups(db, current.id):
+        entries[f"new:{group['id']}"] = {
+            "name": group["name"], "description": group["description"],
+            "source_type": "new", "source_category_id": None,
+        }
+    return entries
+
+
+@app.route("/admin/dca/category-draft/save", methods=["POST"])
+@admin_login_required
+def save_dca_category_draft():
+    expected = session.get("dca_moderation_csrf", "")
+    provided = request.form.get("csrf_token", "")
+    if not expected or not secrets.compare_digest(expected, provided):
+        abort(400)
+
+    db = SessionLocal()
+    try:
+        current = db.query(DCAEdition).filter_by(year=2026).first()
+        historical = db.query(DCAEdition).filter_by(year=2023).first()
+        if not current or not historical:
+            abort(404)
+        eligible = dca_eligible_draft_entries(db, current, historical)
+        selected = set(request.form.getlist("category_key"))
+        if not selected.issubset(eligible):
+            abort(400, description="Unknown or outdated category selection. Refresh and try again.")
+
+        existing = db.query(DCACategoryDraftSelection).filter_by(edition_id=current.id).all()
+        for row in existing:
+            row.selected = row.category_key in selected and row.category_key in eligible
+        existing_keys = {row.category_key for row in existing}
+        # Save unchecked choices too, or defaults reappear on the next request.
+        for key in eligible.keys() - existing_keys:
+            db.add(DCACategoryDraftSelection(
+                edition_id=current.id, category_key=key,
+                selected=key in selected,
+            ))
+        db.commit()
+        flash("Category selection draft saved.")
+        return redirect(url_for("admin_round1"))
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.route("/admin/dca/round1/bulk", methods=["POST"])
+@admin_login_required
+def bulk_moderate_round1_suggestions():
+    expected = session.get("dca_moderation_csrf", "")
+    provided = request.form.get("csrf_token", "")
+    if not expected or not secrets.compare_digest(expected, provided):
+        abort(400, description="Invalid moderation token")
+
+    action = request.form.get("action", "").strip()
+    if action not in {"approved", "rejected", "merged"}:
+        abort(400, description="Invalid moderation action")
+    raw = request.form.getlist("suggestion_id")
+    if not raw or len(raw) > 150:
+        abort(400, description="Choose 1 to 150 suggestions")
+    try:
+        ids = [int(value) for value in raw]
+    except (ValueError, TypeError):
+        abort(400, description="Invalid suggestion ID")
+    if len(set(ids)) != len(ids) or any(i <= 0 for i in ids):
+        abort(400, description="Duplicate or invalid suggestion ID")
+
+    db = SessionLocal()
+    try:
+        current = db.query(DCAEdition).filter_by(year=2026).first()
+        if current is None:
+            abort(404)
+        ballot = db.query(DCACategoryBallot).filter_by(edition_id=current.id).first()
+        if ballot and (ballot.is_open or ballot.opened_at):
+            abort(409, description="Cannot moderate an already-open Round 2 ballot")
+        chosen = (db.query(DCANewCategorySuggestion)
+                  .join(DCACategorySuggestionSubmission,
+                        DCANewCategorySuggestion.submission_id == DCACategorySuggestionSubmission.id)
+                  .filter(DCACategorySuggestionSubmission.edition_id == current.id,
+                          DCANewCategorySuggestion.id.in_(ids))
+                  .all())
+        if len(chosen) != len(ids):
+            abort(400, description="One or more suggestions are not eligible")
+        by_id = {item.id: item for item in chosen}
+        if any(item.moderation_status == "merged" for item in chosen):
+            abort(400, description="Already-merged suggestions cannot be bulk edited")
+
+        if action == "merged":
+            if len(chosen) < 2:
+                abort(400, description="Select at least two suggestions to merge")
+            try:
+                primary_id = int(request.form.get("merge_target_id", ""))
+            except (TypeError, ValueError):
+                abort(400, description="Choose a primary category among the selected")
+            if primary_id not in by_id:
+                abort(400, description="Primary category must be one of the selected suggestions")
+            primary = by_id[primary_id]
+            if primary.moderation_status == "rejected":
+                abort(400, description="Choose a non-rejected primary suggestion")
+            secondary_ids = [id_ for id_ in ids if id_ != primary_id]
+            # Existing merged children must follow their previous parent so
+            # that no vote support is stranded or counted as a new category.
+            descendants = (db.query(DCANewCategorySuggestion)
+                           .filter(DCANewCategorySuggestion.merged_into_id.in_(secondary_ids))
+                           .all())
+            primary.moderation_status = "approved"
+            primary.merged_into_id = None
+            for item in chosen:
+                if item.id != primary_id:
+                    item.moderation_status = "merged"
+                    item.merged_into_id = primary_id
+            for item in descendants:
+                item.merged_into_id = primary_id
+            note = f"Merged {len(chosen) - 1} suggestion(s) into '{primary.category_name}'."
+        else:
+            for item in chosen:
+                item.moderation_status = action
+                item.merged_into_id = None
+            note = f"{len(chosen)} suggestion(s) {'approved' if action == 'approved' else 'removed from consideration'}."
+        db.commit()
+        flash(note)
+        return redirect(url_for("admin_round1") + "#lf-categories-section")
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.route("/admin/round1/build-round2", methods=["POST"])
+@admin_login_required
+def build_round2_ballot():
+    """Create a CLOSED ballot from the saved, validated draft only."""
+    expected = session.get("dca_moderation_csrf", "")
+    provided = request.form.get("csrf_token", "")
+    if not expected or not secrets.compare_digest(expected, provided):
+        abort(400)
+    if not dca_categories_closed():
+        flash("Round 1 must close before building the Round 2 ballot.")
+        return redirect(url_for("admin_round1"))
+
+    db = SessionLocal()
+    try:
+        current = db.query(DCAEdition).filter_by(year=2026).first()
+        historical = db.query(DCAEdition).filter_by(year=2023).first()
+        if not current or not historical:
+            abort(404)
+        eligible = dca_eligible_draft_entries(db, current, historical)
+        saved = db.query(DCACategoryDraftSelection).filter_by(edition_id=current.id).all()
+        if not saved:
+            flash("Save a category draft before building the ballot.")
+            return redirect(url_for("admin_round1"))
+        selected_keys = {row.category_key for row in saved if row.selected}
+        if not selected_keys or not selected_keys.issubset(eligible):
+            flash("The draft is empty or contains outdated categories. Review and save it again.")
+            return redirect(url_for("admin_round1"))
+
+        selected = [eligible[key] for key in sorted(selected_keys)]
+        names = [" ".join(item["name"].casefold().split()) for item in selected]
+        if any(not name for name in names) or len(set(names)) != len(names):
+            flash("Resolve duplicate or empty category names before building the ballot.")
+            return redirect(url_for("admin_round1"))
+        missing_descriptions = [
+            item["name"] for item in selected
+            if not (item.get("description") or "").strip()
+        ]
+        if missing_descriptions:
+            flash(f"Add descriptions to {len(missing_descriptions)} selected categories before building the ballot.")
+            return redirect(url_for("admin_round1"))
+
+        ballot = db.query(DCACategoryBallot).filter_by(edition_id=current.id).first()
+        if ballot and (ballot.is_open or ballot.opened_at):
+            flash("The Round 2 ballot has already opened. It cannot be rebuilt.")
+            return redirect(url_for("admin_round1"))
+
+        existing = db.query(DCACategory).filter_by(edition_id=current.id).all()
+        existing_by_name = {row.normalized_name: row for row in existing}
+        if len(existing_by_name) != len(existing):
+            flash("Duplicate 2026 category records require review before building.")
+            return redirect(url_for("admin_round1"))
+        chosen_names = set(names)
+        for row in existing:
+            if row.status == "round2_ballot" and row.normalized_name not in chosen_names:
+                row.status = "candidate"
+
+        added = 0
+        for item, normalized in zip(selected, names):
+            row = existing_by_name.get(normalized)
+            if row is None:
+                row = DCACategory(edition_id=current.id, normalized_name=normalized,
+                                  name=item["name"], source_type=item["source_type"],
+                                  source_category_id=item["source_category_id"],
+                                  description=item["description"], status="round2_ballot")
+                db.add(row)
+                added += 1
+            else:
+                row.name = item["name"]
+                row.description = item["description"]
+                row.source_type = item["source_type"]
+                row.source_category_id = item["source_category_id"]
+                row.status = "round2_ballot"
+
+        if ballot is None:
+            ballot = DCACategoryBallot(edition_id=current.id, is_open=False)
+            db.add(ballot)
+        ballot.is_open = False
+        method_counts = dict(db.query(
+            DCACategorySuggestionSubmission.category_count_preference,
+            func.count(DCACategorySuggestionSubmission.id),
+        ).filter(DCACategorySuggestionSubmission.edition_id == current.id)
+         .group_by(DCACategorySuggestionSubmission.category_count_preference).all())
+        highest = max(method_counts.values()) if method_counts else 0
+        winners = [key for key, count in method_counts.items() if count == highest]
+        ballot.round_one_winning_method = winners[0] if len(winners) == 1 else None
+        ballot.threshold_number = db.query(DCACategorySuggestionSubmission).filter_by(edition_id=current.id).count()
+        db.commit()
+        flash(f"Closed Round 2 ballot prepared from {len(selected)} saved categories ({added} new records).")
+        return redirect(url_for("admin_round1"))
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+# ============================================================
+# AWARDS LANDING PAGES
+# ============================================================
+
+# ============================================================
+# DCA NOMINATIONS — ADMIN REVIEW, PUBLIC ACCESS CLOSED
+# ============================================================
+
+def dca_nomination_gate(db):
+    """Two independent switches: explicit configuration and finalized edition."""
+    edition = db.query(DCAEdition).filter_by(year=2026).first()
+    if not edition or edition.phase != "nominations":
+        return None, []
+    if os.environ.get("DCA_2026_NOMINATIONS_ENABLED") != "true":
+        return None, []
+    # Never open before the category-suggestion deadline has passed in NYC.
+    if datetime.now(ZoneInfo("America/New_York")) <= datetime(2026, 10, 31, 23, 59, tzinfo=ZoneInfo("America/New_York")):
+        return None, []
+    categories = (db.query(DCACategory)
+                  .filter_by(edition_id=edition.id, status="official")
+                  .order_by(DCACategory.name.asc()).all())
+    # Phase 9D is the FIRST 25 only. Additional categories are a future stage.
+    if len(categories) != 25:
+        return None, []
+    return edition, categories
+
+
+@app.route("/admin/dca/nominations/publish-first-25", methods=["POST"])
+@admin_login_required
+def publish_dca_first_25():
+    """Explicit admin publish: selected, described Round 1 draft entries only.
+
+    This opens just the first set of 25, not the final Round 2 method.
+    The independent environment flag still controls public availability.
+    """
+    token = request.form.get("csrf_token", "")
+    expected = session.get("dca_moderation_csrf", "")
+    if not token or not expected or not secrets.compare_digest(token, expected):
+        abort(400, description="Invalid admin token")
+    if request.form.get("confirmation", "") != "PUBLISH FIRST 25":
+        abort(400, description="Confirm the first 25 explicitly")
+    keys = request.form.getlist("category_key")
+    if len(keys) != 25 or len(set(keys)) != 25:
+        abort(400, description="Select exactly 25 distinct categories")
+    if not dca_categories_closed():
+        abort(409, description="Category suggestions are still open")
+
+    db = SessionLocal()
+    try:
+        edition = db.query(DCAEdition).filter_by(year=2026).first()
+        historical = db.query(DCAEdition).filter_by(year=2023).first()
+        if not edition or not historical:
+            abort(404, description="Required DCA editions are missing")
+        if edition.phase == "nominations":
+            abort(409, description="Nominations have already been staged")
+        if db.query(DCACategory).filter_by(edition_id=edition.id, status="official").count():
+            abort(409, description="Official categories already exist; do not overwrite")
+        ballot = db.query(DCACategoryBallot).filter_by(edition_id=edition.id).first()
+        if ballot and (ballot.is_open or ballot.opened_at):
+            abort(409, description="Cannot publish over an opened Round 2 ballot")
+
+        eligible = dca_eligible_draft_entries(db, edition, historical)
+        saved = db.query(DCACategoryDraftSelection).filter_by(edition_id=edition.id, selected=True).all()
+        allowed = {row.category_key for row in saved}
+        if not set(keys).issubset(allowed) or not set(keys).issubset(eligible):
+            abort(409, description="All 25 must be saved, eligible category selections")
+        entries = [eligible[key] for key in keys]
+        normalized = [" ".join(item["name"].casefold().split()) for item in entries]
+        if any(not name for name in normalized) or len(set(normalized)) != 25:
+            abort(409, description="Resolve duplicate or empty category names")
+
+        existing = db.query(DCACategory).filter_by(edition_id=edition.id).all()
+        by_name = {row.normalized_name: row for row in existing}
+        if len(by_name) != len(existing):
+            abort(409, description="Duplicate 2026 category records must be resolved")
+        for item, name in zip(entries, normalized):
+            row = by_name.get(name)
+            if row is None:
+                row = DCACategory(
+                    edition_id=edition.id, name=item["name"], normalized_name=name,
+                    source_type=item["source_type"],
+                    source_category_id=item["source_category_id"],
+                    description=item["description"], status="official",
+                )
+                db.add(row)
+            else:
+                row.name = item["name"]
+                row.description = item["description"]
+                row.source_type = item["source_type"]
+                row.source_category_id = item["source_category_id"]
+                row.status = "official"
+        edition.phase = "nominations"
+        db.commit()
+        flash("First 25 category nominations staged. The public page opens only when DCA_2026_NOMINATIONS_ENABLED=true is configured on the host.")
+        return redirect(url_for("admin_round1") + "#lf-launch-first25")
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.route("/awards/dancers-choice/nominations", methods=["GET", "POST"])
+def dca_nominations_closed():
+    db = SessionLocal()
+    try:
+        edition, categories = dca_nomination_gate(db)
+        if edition is None:
+            if request.method == "POST":
+                abort(403, description="Nominations are not open")
+            return render_template("dca_nominations_closed.html"), 200
+        if "dca_nomination_csrf" not in session:
+            session["dca_nomination_csrf"] = secrets.token_urlsafe(32)
+        if request.method == "POST":
+            token = request.form.get("csrf_token", "")
+            if not token or not secrets.compare_digest(session["dca_nomination_csrf"], token):
+                abort(400, description="Invalid submission token")
+            try:
+                category_id = int(request.form.get("category_id", ""))
+            except (TypeError, ValueError):
+                abort(400, description="Choose a valid category")
+            if category_id not in {c.id for c in categories}:
+                abort(400, description="Category is not open for nominations")
+            name = request.form.get("name", "")
+            email = request.form.get("email", "").strip().casefold()
+            reason = request.form.get("reason", "").strip()
+            if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+                abort(400, description="Enter a valid email")
+            if len(reason) > 2000:
+                abort(400, description="Reason is too long")
+            if len(name) > 250:
+                abort(400, description="Nominee name is too long")
+            try:
+                nominee, created = add_nomination(
+                    db, edition_id=edition.id, category_id=category_id,
+                    name=name, submitter_hash=private_hash("dca-nomination:" + email),
+                    submitter_email=email, description=reason or None,
+                )
+                if created:
+                    db.commit()
+                else:
+                    db.rollback()
+            except ValueError as exc:
+                db.rollback()
+                abort(400, description=str(exc))
+            except Exception:
+                db.rollback()
+                raise
+            flash("Nomination received." if created else "This category is on cooldown. Other categories remain available.")
+            return redirect(url_for("dca_nominations_closed"))
+        return render_template("dca_nominations_form.html", categories=categories,
+                               csrf_token=session["dca_nomination_csrf"])
+    finally:
+        db.close()
+
+
+@app.route("/admin/dca/nominations/preview", methods=["GET", "POST"])
+@admin_login_required
+def admin_dca_nomination_preview():
+    # Admin-only design preview. Even an authenticated admin cannot submit here.
+    if request.method == "POST":
+        abort(403, description="Nomination submissions are not enabled")
+    db = SessionLocal()
+    try:
+        edition = db.query(DCAEdition).filter_by(year=2026).first()
+        if edition is None:
+            abort(404, description="DCA 2026 edition not found")
+        categories = (
+            db.query(DCACategory)
+            .filter(DCACategory.edition_id == edition.id)
+            .order_by(DCACategory.name.asc())
+            .all()
+        )
+        return render_template("admin_dca_nomination_preview.html", categories=categories)
+    finally:
+        db.close()
+
+
+@app.route("/admin/dca/nominations", methods=["GET", "POST"])
+@admin_login_required
+def admin_dca_nominations():
+    db = SessionLocal()
+    try:
+        edition = db.query(DCAEdition).filter_by(year=2026).first()
+        if edition is None:
+            abort(404, description="DCA 2026 edition not found")
+
+        if request.method == "POST":
+            expected = session.get("dca_moderation_csrf", "")
+            provided = request.form.get("csrf_token", "")
+            if not expected or not secrets.compare_digest(expected, provided):
+                abort(400, description="Invalid moderation token")
+
+            action = request.form.get("action", "").strip()
+            if action == "review":
+                try:
+                    nominee_id = int(request.form.get("nominee_id", ""))
+                except ValueError:
+                    abort(400, description="Invalid nominee")
+                decision = request.form.get("decision", "").strip()
+                if decision not in {"pending", "approved", "rejected"}:
+                    abort(400, description="Invalid review decision")
+                nominee = db.query(DCANominee).filter_by(
+                    id=nominee_id, edition_id=edition.id
+                ).first()
+                if nominee is None:
+                    abort(404)
+                nominee.moderation_status = decision
+                nominee.reviewed_at = datetime.utcnow() if decision != "pending" else None
+                db.commit()
+                flash("Nominee review updated.")
+            else:
+                abort(400, description="Unsupported action")
+            # Keep the admin in the same filtered/sorted review context.
+            return redirect(url_for(
+                "admin_dca_nominations",
+                page=request.form.get("page", "1"),
+                q=request.form.get("q", ""),
+                status=request.form.get("status", "all"),
+                sort=request.form.get("sort", "category"),
+                direction=request.form.get("direction", "asc"),
+            ))
+
+        # Server-side pagination: do not render the full nomination archive.
+        from sqlalchemy import or_
+        search = request.args.get("q", "").strip()[:100]
+        status = request.args.get("status", "all").strip().lower()
+        if status not in {"all", "pending", "approved", "rejected"}:
+            status = "all"
+        try:
+            page = max(1, min(int(request.args.get("page", "1")), 100000))
+        except (TypeError, ValueError):
+            page = 1
+        sort = request.args.get("sort", "category").strip().lower()
+        if sort not in {"category", "nominee", "submissions"}:
+            sort = "category"
+        direction = request.args.get("direction", "asc").strip().lower()
+        if direction not in {"asc", "desc"}:
+            direction = "asc"
+        page_size = 15
+        query = (
+            db.query(DCANominee, DCACategory.name, func.count(DCANominationSubmission.id))
+            .join(DCACategory, DCACategory.id == DCANominee.category_id)
+            .outerjoin(DCANominationSubmission,
+                       DCANominationSubmission.nominee_id == DCANominee.id)
+            .filter(DCANominee.edition_id == edition.id,
+                    DCACategory.edition_id == edition.id)
+        )
+        if status != "all":
+            query = query.filter(DCANominee.moderation_status == status)
+        if search:
+            pattern = "%" + search.replace("%", "\\%").replace("_", "\\_") + "%"
+            query = query.filter(or_(
+                DCANominee.name.ilike(pattern, escape="\\"),
+                DCACategory.name.ilike(pattern, escape="\\"),
+            ))
+        total = query.with_entities(func.count(func.distinct(DCANominee.id))).scalar() or 0
+        pages = max(1, (total + page_size - 1) // page_size)
+        page = min(page, pages)
+        # Ordering happens before LIMIT/OFFSET so all nominees are sortable.
+        sort_column = {
+            "category": DCACategory.name,
+            "nominee": DCANominee.name,
+            "submissions": func.count(DCANominationSubmission.id),
+        }[sort]
+        primary = sort_column.desc() if direction == "desc" else sort_column.asc()
+        rows = (
+            query.group_by(DCANominee.id, DCACategory.name)
+            .order_by(primary, DCACategory.name.asc(), DCANominee.name.asc(), DCANominee.id.asc())
+            .offset((page - 1) * page_size).limit(page_size).all()
+        )
+        return render_template(
+            "admin_dca_nominations.html", rows=rows, search=search,
+            status=status, page=page, pages=pages, total=total,
+            sort=sort, direction=direction,
+        )
+    finally:
+        db.close()
+
+
+@app.route("/admin/dca/nominations/participant-emails.txt", methods=["GET"])
+@admin_login_required
+def admin_dca_nomination_participant_emails():
+    """Private, deduplicated export of recoverable 2026 participant emails."""
+    db = SessionLocal()
+    try:
+        edition = db.query(DCAEdition).filter_by(year=2026).first()
+        if edition is None:
+            abort(404, description="DCA 2026 edition not found")
+        rows = [
+            email for email, in (
+                db.query(DCANominationSubmission.submitter_email)
+                .filter(DCANominationSubmission.edition_id == edition.id)
+                .all()
+            )
+        ]
+        # Include verified returning participants whose earlier entries
+        # may still have been recorded in the hash-only format.
+        rows.extend(
+            email for email, in (
+                db.query(DCANominationContact.email_address)
+                .join(DCANominationSubmission,
+                      DCANominationContact.submitter_hash ==
+                      DCANominationSubmission.submitter_hash)
+                .filter(DCANominationSubmission.edition_id == edition.id)
+                .all()
+            )
+        )
+        rows.extend(
+            email for email, in (
+                db.query(DCACategorySuggestionSubmission.email_address)
+                .filter(DCACategorySuggestionSubmission.edition_id == edition.id)
+                .all()
+            )
+        )
+        emails = sorted({
+            email.strip().casefold() for email in rows
+            if email and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip())
+        })
+        response = Response("\n".join(emails) + ("\n" if emails else ""),
+                            mimetype="text/plain; charset=utf-8")
+        response.headers["Content-Disposition"] = (
+            "attachment; filename=dca-2026-participant-emails.txt"
+        )
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+    finally:
+        db.close()
+
+
+@app.route("/awards")
+def awards_home():
+    # Take visitors directly into the active DCA nomination experience.
+    return redirect(url_for("dca_final_voting"), code=302)
+
+
+@app.route("/awards/dancers-choice/2026")
+def dca_2026_home():
+    # Preserve shared/bookmarked URLs without showing an extra landing page.
+    return redirect(url_for("dca_final_voting"), code=302)
+
+
+@app.route("/awards/dancers-choice/2023")
+def dca_2023_home():
+    from dca_rebuild.archive_2023 import load_archive_2023
+    categories = load_archive_2023()
+    return render_template(
+        "dca_2023_archive.html", categories=categories,
+        category_count=len(categories),
+        nominee_count=sum(len(c.nominees) for c in categories),
+        winner_count=sum(len(c.winners) for c in categories),
+        co_winner_categories=sum(len(c.winners) > 1 for c in categories),
+    )
+
+
+def _lfa_2026_results():
+    """Public LFA results come from approved archive records, not DCA."""
+    with SessionLocal() as db:
+        records = (
+            db.query(LFARecord)
+            .filter_by(year=2026, record_type="award_winner")
+            .all()
+        )
+        priority = {
+            category.casefold(): index
+            for index, (category, _) in enumerate(LFA_2026_WINNERS)
+        }
+        records.sort(key=lambda record: (
+            priority.get(record.category_name.strip().casefold(), 999),
+            record.category_name.casefold(),
+        ))
+        from dca_rebuild.lfa_2026_data import LFA_2026_NOMINEES
+        return [
+            {
+                "category": record.category_name,
+                "winner": record.person_name,
+                # Read-only published flyer roster; never replace approved results.
+                "nominees": LFA_2026_NOMINEES.get(
+                    next((name for name in LFA_2026_NOMINEES
+                          if name.casefold() == record.category_name.strip().casefold()), ""),
+                    (),
+                ),
+            }
+            for record in records
+        ]
+
+
+def _lfa_battle_context():
+    from dca_rebuild.archive_catalog import find_record
+    from dca_rebuild.battle_polls import build_battle_rows
+    from dca_rebuild.email_verification import verified_nominator_hash
+    import secrets
+    record = find_record("litefeet-awards-battle-day-2026")
+    identity = verified_nominator_hash()
+    session.setdefault("vault_archive_csrf", secrets.token_urlsafe(32))
+    return dict(record=record, battle_groups=build_battle_rows(record, SessionLocal, identity),
+                battle_poll_verified=bool(identity), battle_poll_admin=False,
+                archive_csrf=session["vault_archive_csrf"])
+
+
+@app.route("/awards/litefeet-awards/<int:year>")
+def lfa_year(year):
+    if year not in {2023, 2024, 2025, 2026}:
+        abort(404)
+    return render_template(
+        "award_landing.html",
+        page_title=f"LiteFeet Awards {year}",
+        eyebrow="LITEFEET AWARDS",
+        title=str(year),
+        subtitle="LiteFeet Awards winner archive.",
+        page_type="lfa",
+        year=year,
+        winners_2026=_lfa_2026_results() if year == 2026 else [],
+        lfa_year_page=True,
+        **(_lfa_battle_context() if year == 2026 else {}),
+    )
+
+# ============================================================
+# LITEFEET AWARDS
+# ============================================================
+
+@app.route("/awards/litefeet-awards")
+def lfa_home():
+    return render_template(
+        "lfa_home.html",
+        winners_2026=_lfa_2026_results(),
+        lfa_year_page=False,
+        **_lfa_battle_context(),
+    )
+
+
+@app.route("/awards/litefeet-awards/submit", methods=["POST"])
+def lfa_submit():
+    """Retired public LFA submission endpoint. Admin record management remains."""
+    abort(410, description="Public LiteFeet Awards submissions are closed.")
+
+
+# ============================================================
+# LITEFEET AWARDS — ADMIN
+# ============================================================
+
+
+# ============================================================
+# LITEFEET LEDGER — ADMIN CONTROL ROOM
+# ============================================================
+
+@app.route("/admin")
+@admin_login_required
+def admin_dashboard():
+    """One chronological 30-day activity list; detail remains in each workspace."""
+    from dca_rebuild.admin_activity import _fetch_activity
+    from dca_rebuild.admin_workspace import _pending_review_summary
+    try:
+        page = int(request.args.get("page", "1"))
+    except (TypeError, ValueError):
+        abort(400)
+    if page < 1 or page > 100:
+        abort(400)
+    with SessionLocal() as db:
+        # Short, cross-section preview. Full activity has its own paginated page.
+        recent_activity_rows, has_more = _fetch_activity(
+            db, area="all", period="30", page=1, size=5, diverse_preview=True
+        )
+        pending_total, pending_review_links = _pending_review_summary(db)
+    return render_template(
+        "admin_workspace_overview.html",
+        recent_activity_rows=recent_activity_rows,
+        activity_page=page,
+        activity_has_more=has_more,
+        pending_total=pending_total,
+        pending_review_links=pending_review_links,
+    )
+
+@app.route("/admin/lfa/submissions")
+@admin_login_required
+def admin_lfa_submissions():
+    db = SessionLocal()
+
+    try:
+        submissions = (
+            db.query(LFAArchiveSubmission)
+            .order_by(
+                LFAArchiveSubmission.created_at.desc()
+            )
+            .all()
+        )
+
+        return render_template(
+            "admin_lfa_submissions.html",
+            submissions=submissions,
+        )
+
+    finally:
+        db.close()
+
+
+@app.route(
+    "/admin/lfa/submissions/<int:submission_id>/approve",
+    methods=["POST"]
+)
+@admin_login_required
+def admin_lfa_approve(submission_id):
+    db = SessionLocal()
+
+    try:
+        submission = db.get(
+            LFAArchiveSubmission,
+            submission_id
+        )
+
+        if not submission:
+            abort(404)
+
+        if submission.status == "approved":
+            flash("This submission is already approved.")
+            return redirect(
+                url_for("admin_lfa_submissions")
+            )
+
+        record = LFARecord(
+            year=submission.year,
+            record_type=submission.submission_type,
+            category_name=submission.category_name,
+            person_name=submission.winner_name,
+            team_name=submission.team_name,
+            additional_details=submission.additional_details,
+            source_information=submission.source_information,
+            source_submission_id=submission.id,
+        )
+
+        db.add(record)
+
+        submission.status = "approved"
+
+        db.commit()
+
+        flash("LFA submission approved.")
+
+        return redirect(
+            url_for("admin_lfa_submissions")
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+@app.route(
+    "/admin/lfa/submissions/<int:submission_id>/reject",
+    methods=["POST"]
+)
+@admin_login_required
+def admin_lfa_reject(submission_id):
+    db = SessionLocal()
+
+    try:
+        submission = db.get(
+            LFAArchiveSubmission,
+            submission_id
+        )
+
+        if not submission:
+            abort(404)
+
+        if submission.status == "approved":
+            flash(
+                "Approved records cannot be rejected "
+                "from the submission queue."
+            )
+
+            return redirect(
+                url_for("admin_lfa_submissions")
+            )
+
+        submission.status = "rejected"
+
+        db.commit()
+
+        flash("LFA submission rejected.")
+
+        return redirect(
+            url_for("admin_lfa_submissions")
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+@app.route(
+    "/admin/lfa/submissions/<int:submission_id>/edit-approve",
+    methods=["GET", "POST"]
+)
+@admin_login_required
+def admin_lfa_edit_approve(submission_id):
+    db = SessionLocal()
+
+    try:
+        submission = db.get(
+            LFAArchiveSubmission,
+            submission_id
+        )
+
+        if not submission:
+            abort(404)
+
+        if request.method == "POST":
+            year_raw = (
+                request.form.get("year") or ""
+            ).strip()
+
+            record_type = (
+                request.form.get("record_type") or ""
+            ).strip()
+
+            category_name = (
+                request.form.get("category_name") or ""
+            ).strip()
+
+            person_name = (
+                request.form.get("person_name") or ""
+            ).strip()
+
+            team_name = (
+                request.form.get("team_name") or ""
+            ).strip()
+
+            additional_details = (
+                request.form.get("additional_details") or ""
+            ).strip()
+
+            source_information = (
+                request.form.get("source_information") or ""
+            ).strip()
+
+            allowed_types = {
+                "nomination",
+                "award_winner",
+                "hall_of_fame",
+                "litefeet_achievement",
+                "litefeet_humanitarian",
+            }
+
+            try:
+                year = int(year_raw)
+            except ValueError:
+                year = 0
+
+            if year not in {2023, 2024, 2025, 2026}:
+                flash("Choose a valid year.")
+
+                return redirect(
+                    url_for(
+                        "admin_lfa_edit_approve",
+                        submission_id=submission.id,
+                    )
+                )
+
+            if record_type not in allowed_types:
+                flash("Choose a valid record type.")
+
+                return redirect(
+                    url_for(
+                        "admin_lfa_edit_approve",
+                        submission_id=submission.id,
+                    )
+                )
+
+            if not category_name or not person_name:
+                flash(
+                    "Category/Honor and Person are required."
+                )
+
+                return redirect(
+                    url_for(
+                        "admin_lfa_edit_approve",
+                        submission_id=submission.id,
+                    )
+                )
+
+            record = LFARecord(
+                year=year,
+                record_type=record_type,
+                category_name=category_name,
+                person_name=person_name,
+                team_name=team_name or None,
+                additional_details=(
+                    additional_details or None
+                ),
+                source_information=(
+                    source_information or None
+                ),
+                source_submission_id=submission.id,
+            )
+
+            db.add(record)
+
+            submission.status = "approved"
+
+            db.commit()
+
+            flash(
+                "LFA submission edited and approved."
+            )
+
+            return redirect(
+                url_for("admin_lfa_submissions")
+            )
+
+        return render_template(
+            "admin_lfa_edit_submission.html",
+            submission=submission,
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+
+@app.route(
+    "/admin/lfa/records/new",
+    methods=["GET", "POST"]
+)
+@admin_login_required
+def admin_lfa_new_record():
+    db = SessionLocal()
+
+    try:
+        if request.method == "POST":
+            year_raw = (
+                request.form.get("year") or ""
+            ).strip()
+
+            record_type = (
+                request.form.get("record_type") or ""
+            ).strip()
+
+            category_name = (
+                request.form.get("category_name") or ""
+            ).strip()
+
+            person_name = (
+                request.form.get("person_name") or ""
+            ).strip()
+
+            team_name = (
+                request.form.get("team_name") or ""
+            ).strip()
+
+            additional_details = (
+                request.form.get("additional_details") or ""
+            ).strip()
+
+            source_information = (
+                request.form.get("source_information") or ""
+            ).strip()
+
+            allowed_types = {
+                "nomination",
+                "award_winner",
+                "hall_of_fame",
+                "litefeet_achievement",
+                "litefeet_humanitarian",
+            }
+
+            try:
+                year = int(year_raw)
+            except ValueError:
+                year = 0
+
+            if year not in {2023, 2024, 2025, 2026}:
+                flash("Choose a valid year.")
+                return redirect(
+                    url_for("admin_lfa_new_record")
+                )
+
+            if record_type not in allowed_types:
+                flash("Choose a valid record type.")
+                return redirect(
+                    url_for("admin_lfa_new_record")
+                )
+
+            if not category_name or not person_name:
+                flash(
+                    "Category/Honor and Person are required."
+                )
+                return redirect(
+                    url_for("admin_lfa_new_record")
+                )
+
+            record = LFARecord(
+                year=year,
+                record_type=record_type,
+                category_name=category_name,
+                person_name=person_name,
+                team_name=team_name or None,
+                additional_details=additional_details or None,
+                source_information=source_information or None,
+                source_submission_id=None,
+            )
+
+            db.add(record)
+            db.commit()
+
+            flash("Verified LFA record created.")
+
+            return redirect(
+                url_for("admin_lfa_records")
+            )
+
+        return render_template(
+            "admin_lfa_record_form.html",
+            record=None,
+            form_title="ADD VERIFIED RECORD",
+            submit_label="CREATE RECORD →",
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+@app.route(
+    "/admin/lfa/records/<int:record_id>/edit",
+    methods=["GET", "POST"]
+)
+@admin_login_required
+def admin_lfa_edit_record(record_id):
+    db = SessionLocal()
+
+    try:
+        record = db.get(
+            LFARecord,
+            record_id
+        )
+
+        if not record:
+            abort(404)
+
+        if request.method == "POST":
+            year_raw = (
+                request.form.get("year") or ""
+            ).strip()
+
+            record_type = (
+                request.form.get("record_type") or ""
+            ).strip()
+
+            category_name = (
+                request.form.get("category_name") or ""
+            ).strip()
+
+            person_name = (
+                request.form.get("person_name") or ""
+            ).strip()
+
+            team_name = (
+                request.form.get("team_name") or ""
+            ).strip()
+
+            additional_details = (
+                request.form.get("additional_details") or ""
+            ).strip()
+
+            source_information = (
+                request.form.get("source_information") or ""
+            ).strip()
+
+            allowed_types = {
+                "nomination",
+                "award_winner",
+                "hall_of_fame",
+                "litefeet_achievement",
+                "litefeet_humanitarian",
+            }
+
+            try:
+                year = int(year_raw)
+            except ValueError:
+                year = 0
+
+            if year not in {2023, 2024, 2025, 2026}:
+                flash("Choose a valid year.")
+                return redirect(
+                    url_for(
+                        "admin_lfa_edit_record",
+                        record_id=record.id
+                    )
+                )
+
+            if record_type not in allowed_types:
+                flash("Choose a valid record type.")
+                return redirect(
+                    url_for(
+                        "admin_lfa_edit_record",
+                        record_id=record.id
+                    )
+                )
+
+            if not category_name or not person_name:
+                flash(
+                    "Category/Honor and Person are required."
+                )
+                return redirect(
+                    url_for(
+                        "admin_lfa_edit_record",
+                        record_id=record.id
+                    )
+                )
+
+            record.year = year
+            record.record_type = record_type
+            record.category_name = category_name
+            record.person_name = person_name
+            record.team_name = team_name or None
+            record.additional_details = (
+                additional_details or None
+            )
+            record.source_information = (
+                source_information or None
+            )
+
+            db.commit()
+
+            flash("Verified LFA record updated.")
+
+            return redirect(
+                url_for("admin_lfa_records")
+            )
+
+        return render_template(
+            "admin_lfa_record_form.html",
+            record=record,
+            form_title="EDIT VERIFIED RECORD",
+            submit_label="SAVE CHANGES →",
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+@app.route("/admin/lfa/records")
+@admin_login_required
+def admin_lfa_records():
+    db = SessionLocal()
+
+    try:
+        records = (
+            db.query(LFARecord)
+            .order_by(
+                LFARecord.year.desc(),
+                LFARecord.created_at.desc(),
+            )
+            .all()
+        )
+
+        return render_template(
+            "admin_lfa_records.html",
+            records=records,
+        )
+
+    finally:
+        db.close()
+
+
+@app.route("/awards/hypeitup")
+def hypeitup_awards():
+    return render_template("hypeitup_awards.html")
+
+
+
+
+
+
+
+
+BETA_FEATURE_DEFINITIONS = [
+    {
+        "key": "archive",
+        "name": "Archive",
+        "description": (
+            "Explore verified LiteFeet history, "
+            "records, people, groups, and sources."
+        ),
+        "sort_order": 10,
+    },
+    {
+        "key": "timeline",
+        "name": "Timeline",
+        "description": (
+            "Explore LiteFeet history across "
+            "dates, years, and eras."
+        ),
+        "sort_order": 20,
+    },
+    {
+        "key": "directory",
+        "name": "Directory",
+        "description": (
+            "Browse people, teams, collectives, "
+            "organizations, and other groups."
+        ),
+        "sort_order": 30,
+    },
+    {
+        "key": "people",
+        "name": "People",
+        "description": (
+            "Historical records for dancers, "
+            "producers, organizers, and contributors."
+        ),
+        "sort_order": 40,
+    },
+    {
+        "key": "groups",
+        "name": "Groups",
+        "description": (
+            "Records for LiteFeet teams, producer "
+            "teams, fams, collectives, and organizations."
+        ),
+        "sort_order": 50,
+    },
+    {
+        "key": "contributions",
+        "name": "Contributions",
+        "description": (
+            "Submit structured history and evidence "
+            "for review by the Ledger."
+        ),
+        "sort_order": 60,
+    },
+    {
+        "key": "claims",
+        "name": "Claims",
+        "description": (
+            "Future identity and authority workflows "
+            "for people and groups."
+        ),
+        "sort_order": 70,
+    },
+    {
+        "key": "community_board",
+        "name": "Community Board",
+        "description": (
+            "Community discussion for LiteFeet, "
+            "battles, events, music, and history."
+        ),
+        "sort_order": 80,
+    },
+    {
+        "key": "search",
+        "name": "Search",
+        "description": (
+            "Search verified Ledger records and "
+            "community discussions."
+        ),
+        "sort_order": 90,
+    },
+    {
+        "key": "from_the_ledger",
+        "name": "From the Ledger",
+        "description": (
+            "Discover verified facts and records "
+            "from across LiteFeet history."
+        ),
+        "sort_order": 100,
+    },
+    {
+        "key": "on_this_day",
+        "name": "On This Day",
+        "description": (
+            "Surface verified LiteFeet history "
+            "connected to today's date."
+        ),
+        "sort_order": 110,
+    },
+    {
+        "key": "community_opinion",
+        "name": "Community Opinion",
+        "description": (
+            "Clearly separated community perspectives "
+            "and opinion-based features."
+        ),
+        "sort_order": 120,
+    },
+    {
+        "key": "ask_the_archive",
+        "name": "Ask the Archive",
+        "description": (
+            "Ask questions grounded in verified "
+            "Ledger records and sources."
+        ),
+        "sort_order": 130,
+    },
+    {
+        "key": "events",
+        "name": "Events",
+        "description": (
+            "Explore documented LiteFeet events "
+            "and their historical context."
+        ),
+        "sort_order": 140,
+    },
+    {
+        "key": "battles",
+        "name": "Battles",
+        "description": (
+            "Document battles, participants, "
+            "results, footage, and history."
+        ),
+        "sort_order": 150,
+    },
+    {
+        "key": "music",
+        "name": "Music",
+        "description": (
+            "Document LiteFeet music, producers, "
+            "tracks, and cultural context."
+        ),
+        "sort_order": 160,
+    },
+    {
+        "key": "media",
+        "name": "Media",
+        "description": (
+            "Organize important LiteFeet footage "
+            "and media references."
+        ),
+        "sort_order": 170,
+    },
+]
+
+
+def ensure_beta_feature_flags(db):
+    existing = {
+        item.feature_key: item
+        for item in db.query(BetaFeatureFlag).all()
+    }
+
+    changed = False
+
+    for definition in BETA_FEATURE_DEFINITIONS:
+        item = existing.get(definition["key"])
+
+        if item is None:
+            item = BetaFeatureFlag(
+                feature_key=definition["key"],
+                name=definition["name"],
+                description=definition["description"],
+                visibility="placeholder",
+                sort_order=definition["sort_order"],
+            )
+
+            db.add(item)
+            changed = True
+
+    if changed:
+        db.commit()
+
+
+def beta_feature_accessible(feature, beta_active=False):
+    if feature.visibility == "public":
+        return True
+
+    if feature.visibility == "placeholder":
+        return True
+
+    if (
+        feature.visibility == "beta"
+        and beta_active
+    ):
+        return True
+
+    return False
+
+
+
+# ============================================================
+# LITEFEET LEDGER — ADMIN BETA CONTROLS
+# ============================================================
+
+@app.route("/admin/beta")
+@admin_login_required
+def admin_beta_features():
+    db = SessionLocal()
+
+    try:
+        ensure_beta_feature_flags(db)
+
+        features = (
+            db.query(BetaFeatureFlag)
+            .order_by(
+                BetaFeatureFlag.sort_order.asc(),
+                BetaFeatureFlag.name.asc(),
+            )
+            .all()
+        )
+
+        return render_template(
+            "admin_beta_features.html",
+            features=features,
+        )
+
+    finally:
+        db.close()
+
+
+@app.route(
+    "/admin/beta/<int:feature_id>/visibility",
+    methods=["POST"]
+)
+@admin_login_required
+def admin_beta_visibility(feature_id):
+    db = SessionLocal()
+
+    try:
+        feature = db.get(
+            BetaFeatureFlag,
+            feature_id
+        )
+
+        if not feature:
+            abort(404)
+
+        visibility = (
+            request.form.get("visibility") or ""
+        ).strip().lower()
+
+        allowed = {
+            "private",
+            "placeholder",
+            "beta",
+            "public",
+        }
+
+        if visibility not in allowed:
+            flash("Invalid feature visibility.")
+
+            return redirect(
+                url_for("admin_beta_features")
+            )
+
+        feature.visibility = visibility
+
+        db.commit()
+
+        flash(
+            f"{feature.name} is now "
+            f"{visibility.upper()}."
+        )
+
+        return redirect(
+            url_for("admin_beta_features")
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+
+# ============================================================
+# LITEFEET LEDGER — ADMIN BETA FEEDBACK
+# ============================================================
+
+@app.route("/admin/beta/feedback")
 @admin_login_required
 def admin_beta_feedback():
     db = SessionLocal()
