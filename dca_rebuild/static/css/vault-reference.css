@@ -302,3 +302,11 @@ html.lfv-access-motion *,html.lfv-access-motion *::before,html.lfv-access-motion
 /* One scroll container keeps navigation and utilities reachable at every height. */
 .lfv-sidebar-links {min-height:0;overflow:visible}
 .lfv-sidebar-utilities {flex-shrink:0}
+
+/* The homepage previously hard-coded gold in individual card variants. */
+html.lfv-sidebar-active body main#vault-home :is(.lfv-home-compact-card,.lfv-home-compact-calendar) {
+  border-top-color:var(--vault-accent)!important;
+}
+html.lfv-sidebar-active body main#vault-home :is(.lfv-home-compact-head > p,.lfv-home-card-label > span,.lfv-home-card-action > span) {
+  color:var(--vault-accent)!important;
+}
