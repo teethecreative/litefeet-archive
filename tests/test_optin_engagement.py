@@ -44,3 +44,35 @@ def test_existing_email_contacts_do_not_link_automatically(website, database):
     assert client.get("/admin/analytics/visitors").status_code==200
     with database[1]() as db:
         assert db.query(VaultAnalyticsIdentityLink).count()==0
+
+
+def test_basic_analytics_opt_out_and_restore(website, database):
+    from dca_rebuild.app import record_ledger_page_view
+    from dca_rebuild.models import LedgerPageView
+    website.after_request(record_ledger_page_view)
+    client = website.test_client()
+    agent = {"User-Agent": "Mozilla/5.0 (Macintosh) Chrome/145"}
+    assert client.get("/", headers=agent).status_code == 200
+    assert client.get_cookie("lf_ledger_visitor") is not None
+    page = client.get("/privacy/analytics").get_data(as_text=True)
+    assert "Basic analytics: On" in page
+    assert "Turn analytics off" in page
+    with client.session_transaction() as state:
+        csrf = state["lfv_privacy_form_token"]
+    with database[1]() as db:
+        initial = db.query(LedgerPageView).count()
+    assert initial >= 1
+    assert client.post("/privacy/analytics", data={"action":"shared","csrf_token":csrf}).status_code == 303
+    assert client.get_cookie("lf_ledger_visitor") is None
+    assert client.get("/about", headers=agent).status_code == 200
+    page = client.get("/privacy/analytics").get_data(as_text=True)
+    assert "Basic analytics: Off" in page
+    assert "Turn analytics on" in page
+    assert "Optional detailed analytics" not in page
+    with database[1]() as db:
+        assert db.query(LedgerPageView).count() == initial
+    assert client.post("/privacy/analytics", data={"action":"personal","csrf_token":csrf}).status_code == 303
+    assert client.get("/about", headers=agent).status_code == 200
+    assert client.get_cookie("lf_ledger_visitor") is not None
+    with database[1]() as db:
+        assert db.query(LedgerPageView).count() == initial + 1
