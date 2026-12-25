@@ -80,7 +80,17 @@
       const privacy = footerUtilities.querySelector('.vault-privacy-link');
       const adminLink = footerUtilities.querySelector('.lfv-footer-admin-link');
       if (newsletter) utilities.append(newsletter);
-      if (privacy) utilities.append(privacy);
+      // Keep privacy controls discoverable without a dedicated sidebar entry.
+      if (privacy && !admin && location.pathname.replace(/\/$/, '') === '/about') {
+        const main = document.querySelector('main');
+        if (main) {
+          const privacyNote = document.createElement('p');
+          privacyNote.className = 'vault-about-privacy';
+          privacy.textContent = 'Privacy preferences';
+          privacyNote.append(privacy);
+          main.append(privacyNote);
+        }
+      }
       if (adminLink) utilities.append(adminLink);
       sidebar.append(utilities);
       footerUtilities.remove();
