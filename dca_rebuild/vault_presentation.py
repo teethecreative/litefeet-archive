@@ -30,8 +30,8 @@ def install_vault_presentation(app):
         original = response.get_data()
         updated = add_vault_presentation(
             original,
-            url_for("static", filename="css/vault-reference.css", v="20261223-archive3"),
-            url_for("static", filename="js/vault-sidebar.js", v="20261223-archive3"),
+            url_for("static", filename="css/vault-reference.css", v="20261225-sidebar4"),
+            url_for("static", filename="js/vault-sidebar.js", v="20261225-sidebar4"),
         )
         if updated != original:
             response.set_data(updated)
