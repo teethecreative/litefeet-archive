@@ -18,7 +18,7 @@
     sidebar.id = 'lfv-sidebar';
     sidebar.className = 'lfv-sidebar';
     sidebar.setAttribute('aria-label', admin ? 'Vault admin sidebar' : 'Vault sidebar');
-    sidebar.innerHTML = '<div class="lfv-sidebar-brand"><a href="/"><span>THE LITEFEET</span> <strong>VAULT</strong></a><button type="button" class="lfv-sidebar-collapse" aria-label="Collapse sidebar" aria-controls="lfv-sidebar-links" aria-expanded="true">☰</button></div><div class="lfv-sidebar-links" id="lfv-sidebar-links"></div><div class="lfv-sidebar-tools"><button type="button" class="lfv-sidebar-theme">◐ <span>Theme</span></button></div>';
+    sidebar.innerHTML = '<div class="lfv-sidebar-brand"><a href="/"><span>THE LITEFEET</span> <strong>VAULT</strong></a><button type="button" class="lfv-sidebar-collapse" aria-label="Collapse sidebar" aria-controls="lfv-sidebar" aria-expanded="true">☰</button></div><div class="lfv-sidebar-links" id="lfv-sidebar-links"></div><div class="lfv-sidebar-tools"><button type="button" class="lfv-sidebar-theme">◐ <span>Theme</span></button></div>';
     const links = sidebar.querySelector('.lfv-sidebar-links');
     const tools = sidebar.querySelector('.lfv-sidebar-tools');
     const collapse = sidebar.querySelector('.lfv-sidebar-collapse');
@@ -101,7 +101,7 @@
     });
     document.body.prepend(sidebar, mobile, backdrop);
     document.dispatchEvent(new Event('lfv:sidebar-ready'));
-    const media = window.matchMedia('(max-width: 1024px)');
+    const media = window.matchMedia('(max-width: 767px)');
     let mobileOpen = false, collapsed = false;
     const inertBefore = new Map();
     function lockBackground(lock) {

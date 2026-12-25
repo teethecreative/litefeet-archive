@@ -3,15 +3,19 @@
 :root,html.lfv-root,html.lfv-sitewide {
   --vault-bg:#e5e9f1; --vault-surface:#fafafa; --vault-ink:#101d30;
   --vault-muted:#465267; --vault-line:#c8d0db; --vault-navy:#0a2c5f;
-  --vault-gold:#c4a125; --vault-sidebar-width:260px; --vault-gutter:clamp(18px,3.5vw,48px);
+  --vault-accent:#244f87; --vault-gold:var(--vault-accent); --vault-sidebar-width:260px; --vault-gutter:clamp(18px,3.5vw,48px);
   --vault-content:1120px; --vault-control-radius:8px;
+  --sidebar-bg:#0a2c5f; --sidebar-ink:#f7faff; --sidebar-muted:#d5e2f5;
+  --sidebar-line:#ffffff35; --sidebar-hover:#ffffff16; --sidebar-focus:#a9d1ff; --sidebar-field:#f7faff; --sidebar-field-ink:#101d30;
   --lfv-bg:var(--vault-bg); --lfv-surface:var(--vault-surface); --lfv-ink:var(--vault-ink);
   --lfv-muted:var(--vault-muted); --lfv-line:var(--vault-line);
   --lfv-navy:var(--vault-navy); --lfv-gold:var(--vault-gold);
 }
 html[data-theme="dark"],html[data-theme="dark"].lfv-root,html[data-theme="dark"].lfv-sitewide {
   --vault-bg:#0b1422; --vault-surface:#15233a; --vault-ink:#f4f7fc;
-  --vault-muted:#c0cbdb; --vault-line:#3a4b65;
+  --vault-muted:#c0cbdb; --vault-line:#3a4b65; --vault-accent:#83a9dc;
+  --sidebar-bg:#102440; --sidebar-ink:#f4f7fc; --sidebar-muted:#c0cbdb;
+  --sidebar-line:#ffffff35; --sidebar-hover:#ffffff18; --sidebar-focus:#a9d1ff; --sidebar-field:#152b48; --sidebar-field-ink:#f4f7fc;
 }
 html body {
   background:var(--vault-bg)!important; color:var(--vault-ink)!important;
@@ -36,7 +40,7 @@ html.lfv-sidebar-active body :is(.lfv-breadcrumbs,.lfv-program-nav) {
   box-sizing:border-box; width:calc(100% - 2 * var(--vault-gutter))!important;
   max-width:var(--vault-content)!important; margin-inline:auto!important;
 }
-/* Open page introductions: the Archive's gold rule, dark text, no dark hero boxes. */
+/* Open page introductions: the Archive's blue rule, dark text, no dark hero boxes. */
 html.lfv-sidebar-active body main > header,
 html.lfv-sidebar-active body main > :is(.lfv-profile-header,.lfwr-hero),
 html.lfv-sidebar-active body main :is(.ed-studio > header,.ed-public > .ed-masthead,.lf-ws-head,.admin-control-room__header) {
@@ -106,7 +110,7 @@ html.lfv-sidebar-active body main .lfwr-hero :is(.lfwr-facts strong,.lfwr-facts 
 html.lfv-sidebar-active body .ed-studio {display:grid;gap:22px;color:var(--vault-ink)}
 html.lfv-sidebar-active body .ed-studio-actions {display:flex;flex-wrap:wrap;gap:10px}
 html.lfv-sidebar-active body .ed-studio-actions a {padding:10px 14px;border:1px solid var(--vault-line);border-radius:var(--vault-control-radius)}
-/* Gold is a rule or accent, never a filled action. Preserve disabled/selected states. */
+/* Shared actions use navy, not gold. Preserve disabled/selected states. */
 html.lfv-sidebar-active body .ed-studio-actions a:first-child,
 html.lfv-sidebar-active body main :is(.button.primary,.lfv-primary-cta,.lf-ballot-primary,.lfwr-button,
   .lfv3-button-gold,.btn-primary,.button-primary,button[type="submit"],input[type="submit"]):not([disabled]):not([aria-pressed="true"]) {
@@ -122,7 +126,7 @@ html.lfv-sidebar-active body :is(.ledger-footer,.site-footer,.lfv-site-footer) {
   background:var(--vault-navy)!important;color:#fff!important;border-top:3px solid var(--vault-gold)!important;
 }
 html.lfv-sidebar-active body :is(.ledger-footer,.site-footer,.lfv-site-footer) :is(p,a,span) {color:#e3eaf5!important}
-html.lfv-sidebar-active body :is(.ledger-footer-brand a,.ledger-footer-heading) {color:#f5d577!important}
+html.lfv-sidebar-active body :is(.ledger-footer-brand a,.ledger-footer-heading) {color:var(--sidebar-ink)!important}
 html.lfv-sidebar-active body .admin-control-room__header h1 br {display:none!important}
 /* Keep tables, game cards, ballot inputs, and profile detail grids intact. */
 html.lfv-sidebar-active body #dca-ballot {
@@ -148,40 +152,43 @@ html.lfv-sidebar-active body #vault-account-dialog #vault-account-step main > he
 }
 
 /* Sidebar navigation. Existing navigation remains available without JavaScript. */
-html.lfv-sidebar-active body { box-sizing:border-box; padding-left:var(--vault-sidebar-width)!important; }
+html.lfv-sidebar-active body { box-sizing:border-box; padding-left:var(--vault-sidebar-width)!important; padding-top:0!important; }
 .lfv-sidebar {
   position:fixed; z-index:6500; inset:0 auto 0 0; width:var(--vault-sidebar-width);
   box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain;
-  background:var(--vault-navy); color:#fff; border-right:3px solid var(--vault-gold);
-  display:flex; flex-direction:column; padding:18px 14px; gap:20px;
+  background:var(--sidebar-bg); color:var(--sidebar-ink); border-right:1px solid var(--sidebar-line);
+  display:flex; flex-direction:column; padding:16px 14px; gap:14px;
 }
 .lfv-sidebar-brand { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.lfv-sidebar-brand a,.lfv-sidebar-mobilebar a { color:#fff!important; text-decoration:none!important; font-weight:900; font-size:.9rem; line-height:1.25; }
-.lfv-sidebar-brand strong,.lfv-sidebar-mobilebar strong { color:var(--vault-gold); }
+.lfv-sidebar-brand a,.lfv-sidebar-mobilebar a { color:var(--sidebar-ink)!important; text-decoration:none!important; font-weight:900; font-size:.9rem; line-height:1.25; }
+.lfv-sidebar-brand strong,.lfv-sidebar-mobilebar strong { color:inherit!important; }
 .lfv-sidebar button,.lfv-sidebar-mobilebar button {
-  background:transparent!important; color:#fff!important; border:1px solid var(--vault-gold)!important;
+  background:transparent!important; color:var(--sidebar-ink)!important; border:1px solid var(--sidebar-line)!important;
   border-radius:7px!important; cursor:pointer; font-weight:800; min-height:40px; min-width:40px;
 }
-.lfv-sidebar-links { flex:1; }
+.lfv-sidebar-links { flex:0 0 auto; }
 html body .lfv-sidebar :is(nav,.ledger-admin-nav,.awards-global-nav) {
   position:static!important; inset:auto!important; width:100%!important; max-width:none!important;
   display:block!important; padding:0!important; margin:0!important; background:transparent!important;
-  border:0!important; box-shadow:none!important; color:#fff!important;
+  border:0!important; box-shadow:none!important; color:var(--sidebar-ink)!important;
 }
 html body .lfv-sidebar :is(.ledger-admin-nav__top,.awards-brand) { display:none!important; }
 html body .lfv-sidebar :is(.ledger-admin-nav__links,.lfv-fallback-navigation) {
   display:block!important; padding:0!important; margin:0!important; background:transparent!important;
 }
 html body .lfv-sidebar-links :is(a,summary) {
-  color:#fff!important; background:transparent!important; text-decoration:none!important;
-  border:0!important; border-bottom:1px solid #ffffff30!important; border-radius:0!important;
-  display:block!important; padding:13px 8px!important; font-size:.91rem!important;
+  color:var(--sidebar-ink)!important; background:transparent!important; text-decoration:none!important;
+  border:0!important; border-bottom:1px solid var(--sidebar-line)!important; border-radius:0!important;
+  display:block!important; padding:10px 8px!important; font-size:.91rem!important;
   font-weight:750!important; line-height:1.3!important; cursor:pointer; white-space:normal!important;
 }
-html body .lfv-sidebar summary { list-style:disclosure-closed; display:list-item!important; }
-html body .lfv-sidebar details[open] > summary { list-style:disclosure-open; }
+html body .lfv-sidebar summary { display:flex!important; align-items:center; justify-content:space-between; gap:10px; list-style:none!important; cursor:pointer; }
+html body .lfv-sidebar summary::-webkit-details-marker { display:none!important; }
+html body .lfv-sidebar summary::marker { content:''; }
+html body .lfv-sidebar summary::after { content:''; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); flex:0 0 7px; margin-right:3px; }
+html body .lfv-sidebar details[open] > summary::after { transform:rotate(225deg); }
 html body .lfv-sidebar-links :is(a:hover,summary:hover,a[aria-current="page"],summary[data-active="true"]) {
-  color:#f5d577!important; border-left:3px solid var(--vault-gold)!important;
+  color:var(--sidebar-ink)!important; background:var(--sidebar-hover)!important; border-left:3px solid var(--sidebar-focus)!important;
 }
 html body .lfv-sidebar details > a,html body .lfv-sidebar .lf-admin-awards-dropdown__menu a {
   padding-left:20px!important; font-size:.84rem!important;
@@ -192,20 +199,21 @@ html body .lfv-sidebar .lf-admin-awards-dropdown__menu {
   padding:0!important; background:transparent!important; border:0!important; box-shadow:none!important;
 }
 html body .lfv-sidebar details:not([open]) > .lf-admin-awards-dropdown__menu { display:none!important; }
-.lfv-sidebar-tools { display:flex; flex-wrap:wrap; gap:10px; border-top:1px solid #ffffff40; padding-top:14px; }
+.lfv-sidebar-tools { display:flex; flex-wrap:wrap; gap:10px; border-top:1px solid var(--sidebar-line); padding-top:12px; }
 .lfv-sidebar-mobilebar,.lfv-sidebar-backdrop { display:none; }
 html.lfv-sidebar-collapsed { --vault-sidebar-width:64px; }
 html.lfv-sidebar-collapsed .lfv-sidebar { padding:14px 8px; }
-html.lfv-sidebar-collapsed :is(.lfv-sidebar-brand a,.lfv-sidebar-links,.lfv-sidebar-tools) { display:none!important; }
-@media(max-width:1024px) {
+html.lfv-sidebar-collapsed :is(.lfv-sidebar-brand a,.lfv-sidebar-links,.lfv-sidebar-tools,.lfv-accessibility,.lfv-sidebar-utilities) { display:none!important; }
+@media(max-width:767px) {
   html.lfv-sidebar-active body { padding-left:0!important; padding-top:58px!important; }
   .lfv-sidebar-mobilebar {
     display:flex; position:fixed; z-index:6498; inset:0 0 auto; height:58px; box-sizing:border-box;
-    align-items:center; gap:14px; padding:8px 14px; background:var(--vault-navy);
-    border-bottom:3px solid var(--vault-gold);
+    align-items:center; gap:14px; padding:8px 14px; background:var(--sidebar-bg);
+    border-bottom:1px solid var(--sidebar-line);
   }
   .lfv-sidebar { transform:translateX(-105%); visibility:hidden; width:min(300px,85vw); }
   html.lfv-sidebar-open .lfv-sidebar { transform:none; visibility:visible; }
+  html.lfv-sidebar-open .lfv-sidebar-mobilebar { visibility:hidden; }
   html.lfv-sidebar-open .lfv-sidebar-backdrop:not([hidden]) {
     display:block; position:fixed; inset:0; z-index:6499; background:#07152b99;
   }
@@ -219,13 +227,13 @@ html.lfv-sidebar-collapsed :is(.lfv-sidebar-brand a,.lfv-sidebar-links,.lfv-side
 /* Account access stays in the sidebar. Authentication opens only on selection. */
 html body .lfv-sidebar #vault-account-entry {
   display:inline-flex; align-items:center; min-height:40px; padding:8px 12px!important;
-  background:transparent!important; color:#fff!important; border:1px solid var(--vault-gold)!important;
+  background:transparent!important; color:var(--sidebar-ink)!important; border:1px solid var(--sidebar-line)!important;
   border-radius:7px!important; text-decoration:none!important; font:800 .9rem Arial,sans-serif;
 }
-html body .lfv-sidebar #vault-account-entry:hover { color:#f5d577!important; }
+html body .lfv-sidebar #vault-account-entry:hover { color:var(--sidebar-ink)!important; }
 
 /* Layout breakpoints account for the expanded desktop sidebar. */
-@media(min-width:1025px) and (max-width:1240px) {
+@media(min-width:768px) and (max-width:1240px) {
   html.lfv-sidebar-active:not(.lfv-sidebar-collapsed) body main :is(.ed-grid,.ed-features,.vault-section-grid,.lfv-home-compact-grid) {grid-template-columns:1fr!important}
   html.lfv-sidebar-active:not(.lfv-sidebar-collapsed) #dca-ballot .lf-ballot-layout {grid-template-columns:minmax(0,1fr)!important}
   html.lfv-sidebar-active:not(.lfv-sidebar-collapsed) #dca-ballot .lf-ballot-grid {column-count:1!important;grid-template-columns:1fr!important}
@@ -262,26 +270,43 @@ html.lfv-sidebar-active body main#main-content > .lfwr-hero .lfwr-facts > * {
   background:var(--vault-surface)!important; color:var(--vault-ink)!important; border-color:var(--vault-line)!important;
 }
 
-/* Shared sidebar utilities and compact footer */
-html.lfv-sidebar-active .lfv-sidebar {gap:14px}
-.lfv-sidebar-utilities {display:grid;gap:8px;border-top:1px solid #ffffff40;padding-top:12px}
-.lfv-sidebar-utilities .ledger-footer-newsletter {padding:0!important;background:transparent!important}
-.lfv-sidebar-utilities .ledger-footer-heading {font-size:.9rem;font-weight:700;color:inherit}
-.lfv-sidebar-utilities .ledger-newsletter-form {display:flex;gap:4px;flex-wrap:wrap}
-.lfv-sidebar-utilities input[type=email] {box-sizing:border-box;min-width:0;width:100%;padding:8px;background:var(--vault-surface);color:var(--vault-ink)}
-.lfv-sidebar-utilities .ledger-newsletter-message {font-size:.78rem;color:inherit;margin:0}
-.lfv-sidebar-utilities a {color:inherit!important;padding:8px;text-decoration:underline}
-.lfv-accessibility {font-size:.85rem}
+/* Shared sidebar utilities and compact footer. */
+html.lfv-sidebar-active .lfv-sidebar {gap:12px}
+html.lfv-sidebar-active body > .lfv-shell {display:none!important}
+html.lfv-sidebar-active .lfv-sidebar :is(.lfv-sidebar-brand,.lfv-sidebar-tools,.lfv-accessibility,.lfv-sidebar-utilities) {flex-shrink:0}
+html.lfv-sidebar-active .lfv-sidebar .lfv-sidebar-utilities {display:grid;gap:8px;border-top:1px solid var(--sidebar-line);padding-top:12px;min-width:0}
+html.lfv-sidebar-active .lfv-sidebar .ledger-footer-newsletter {display:grid!important;gap:8px;padding:0!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-width:0!important}
+html.lfv-sidebar-active .lfv-sidebar .ledger-footer-heading {font-size:.85rem!important;font-weight:750!important;color:var(--sidebar-ink)!important;letter-spacing:0!important;margin:0!important;text-transform:none!important;border:0!important}
+html.lfv-sidebar-active .lfv-sidebar .ledger-newsletter-form {display:grid!important;gap:8px!important;margin:0!important;padding:0!important;min-width:0!important}
+html.lfv-sidebar-active .lfv-sidebar input[type=email] {box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:100%!important;padding:9px 10px!important;min-height:40px!important;border:1px solid var(--sidebar-line)!important;border-radius:7px!important;background:var(--sidebar-field)!important;color:var(--sidebar-field-ink)!important;font:inherit!important}
+html.lfv-sidebar-active .lfv-sidebar input[type=email]::placeholder {color:var(--sidebar-field-ink)!important;opacity:.78}
+html.lfv-sidebar-active .lfv-sidebar :is(.lfv-sidebar-tools button,#vault-account-entry,.ledger-newsletter-form button,.lfv-sidebar-collapse) {box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px;min-height:40px!important;padding:8px 12px!important;background:transparent!important;color:var(--sidebar-ink)!important;border:1px solid var(--sidebar-line)!important;border-radius:7px!important;font:750 .86rem/1.2 Arial,sans-serif!important;box-shadow:none!important}
+html.lfv-sidebar-active .lfv-sidebar .ledger-newsletter-form button {justify-self:start}
+html.lfv-sidebar-active .lfv-sidebar :is(button,#vault-account-entry):hover {background:var(--sidebar-hover)!important;border-color:var(--sidebar-focus)!important;color:var(--sidebar-ink)!important}
+html.lfv-sidebar-active .lfv-sidebar #ledger-newsletter-message {font-size:.78rem;color:var(--sidebar-muted)!important;margin:0!important}
+html.lfv-sidebar-active .lfv-sidebar #ledger-newsletter-message:empty {display:none}
+html.lfv-sidebar-active .lfv-sidebar .lfv-sidebar-utilities > a {color:var(--sidebar-muted)!important;padding:7px 8px!important;text-decoration:none!important;font-size:.86rem!important}
+html.lfv-sidebar-active .lfv-sidebar .lfv-sidebar-utilities > a:hover {color:var(--sidebar-ink)!important;background:var(--sidebar-hover)!important}
+html.lfv-sidebar-active .lfv-sidebar .lfv-accessibility {font-size:.85rem;color:var(--sidebar-ink)!important;padding:0 8px}
+html.lfv-sidebar-active .lfv-sidebar .lfv-accessibility summary {padding:8px 0!important;color:var(--sidebar-ink)!important}
 .lfv-accessibility label {display:flex;gap:8px;align-items:center;padding:6px 0}
-.lfv-accessibility summary {cursor:pointer}
+html.lfv-sidebar-active .lfv-sidebar :is(button,a,summary,input):focus-visible {outline:2px solid var(--sidebar-focus)!important;outline-offset:2px}
+html.lfv-sidebar-active.lfv-sidebar-collapsed .lfv-sidebar :is(.lfv-sidebar-brand a,.lfv-sidebar-links,.lfv-sidebar-tools,.lfv-accessibility,.lfv-sidebar-utilities) {display:none!important}
 #vault-footer {padding:12px!important;text-align:center}
 html.lfv-sidebar-active #vault-footer {background:transparent!important;color:var(--vault-muted)!important;border:0!important}
-html.lfv-sidebar-active .lfv-sidebar {background:#20252b;border-right:1px solid #555}
-html body .lfv-sidebar-links :is(a:hover,summary:hover,a[aria-current="page"],summary[data-active="true"]) {color:#fff!important;background:#ffffff18!important;border-left:3px solid #bfc6ce!important}
 html.lfv-access-text {font-size:112.5%}
 html.lfv-access-contrast {--vault-ink:#000;--vault-muted:#222;--vault-line:#555}
 html[data-theme=dark].lfv-access-contrast {--vault-ink:#fff;--vault-muted:#fff;--vault-line:#aaa}
 html.lfv-access-motion *,html.lfv-access-motion *::before,html.lfv-access-motion *::after {scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
 
-.lfv-sidebar-links {min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* One scroll container keeps navigation and utilities reachable at every height. */
+.lfv-sidebar-links {min-height:0;overflow:visible}
 .lfv-sidebar-utilities {flex-shrink:0}
+
+/* The homepage previously hard-coded gold in individual card variants. */
+html.lfv-sidebar-active body main#vault-home :is(.lfv-home-compact-card,.lfv-home-compact-calendar) {
+  border-top-color:var(--vault-accent)!important;
+}
+html.lfv-sidebar-active body main#vault-home :is(.lfv-home-compact-head > p,.lfv-home-card-label > span,.lfv-home-card-action > span) {
+  color:var(--vault-accent)!important;
+}
