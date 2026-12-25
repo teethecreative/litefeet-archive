@@ -340,7 +340,13 @@ def install_final_voting(app,ns):
                         if c["open"] or len([p for p in c["people"] if p["rank"]==1])>1:abort(409,"Resolve all first-place ties and runoffs first.")
                     e.released=True
                 else:abort(400)
-                db.add(Audit(action=action,detail=detail));return redirect(url_for("admin_final_voting"),code=303)
+                db.add(Audit(action=action,detail=detail))
+                if action=="invalidate":
+                    participant=request.form.get("return_participant","")
+                    ballot=db.get(Ballot,v.ballot_id)
+                    if ballot and participant==ballot.voter:
+                        return redirect(url_for("admin_analytics_participant",participant=participant),code=303)
+                return redirect(url_for("admin_final_voting"),code=303)
             if request.args.get("export")=="1":
                 import csv,io
                 out=io.StringIO();w=csv.writer(out);w.writerow(["vote_id","ballot_id","voter_hash","category_id","candidate_id","round","submitted_at","invalidated_at","reason"])
@@ -349,9 +355,6 @@ def install_final_voting(app,ns):
                     if reason.startswith(("=","+","-","@","\t","\r")):reason="'"+reason
                     w.writerow([v.id,b.id,b.voter,v.category_id,v.candidate_id,v.round,b.submitted_at,v.invalidated_at,reason])
                 return Response(out.getvalue(),mimetype="text/csv",headers={"Content-Disposition":"attachment; filename=dca-final-votes.csv","Cache-Control":"private, no-store"})
-            records=db.query(Vote,Ballot).join(Ballot,Ballot.id==Vote.ballot_id).order_by(Vote.id.desc()).limit(200).all()
-            names={p.id:p.name for p in db.query(Candidate)}
-            contacts={c.submitter_hash:c.email_address for c in db.query(DCANominationContact).filter(DCANominationContact.submitter_hash.in_([b.voter for v,b in records])).all()} if records else {}
             summary = dict(
                 ballots=db.query(Ballot).count(),
                 voters=db.query(func.count(func.distinct(Ballot.voter))).scalar() or 0,
@@ -360,4 +363,4 @@ def install_final_voting(app,ns):
                 invalidated=db.query(Vote).filter(Vote.invalidated_at.isnot(None)).count(),
             )
             category_counts = dict(db.query(Vote.category_id, func.count(Vote.id)).filter(Vote.invalidated_at.is_(None)).group_by(Vote.category_id).all())
-            return render_template("dca_final_admin.html",summary=summary,category_counts=category_counts,categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf())
+            return render_template("dca_final_admin.html",summary=summary,category_counts=category_counts,categories=rows(db,e,t,admin=True),election=e,csrf_token=csrf())

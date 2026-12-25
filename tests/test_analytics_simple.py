@@ -12,7 +12,7 @@ def test_analytics_simple_overview_and_drilldowns(website):
     html=response.get_data(as_text=True)
     for item in ("At a glance","Page views","Visits","Browser identifiers",
                  "Returning identifiers","Top pages","Activity trend",
-                 "Visitor activity","Traffic quality and technical breakdown"):
+                 "User activity","Traffic quality and technical breakdown"):
         assert item in html
     assert "admin-analytics-simple.css" in html
     assert client.get("/admin/analytics/visitors").status_code==200

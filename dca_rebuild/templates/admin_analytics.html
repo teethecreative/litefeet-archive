@@ -28,7 +28,7 @@
       </label>
       <label for="analytics-traffic">Traffic
         <select id="analytics-traffic" name="traffic">
-          {% for kind, label in [('human','Likely human'),('bot','Automated'),('internal','Internal'),('unclassified','Historical / unknown'),('all','All recorded')] %}
+          {% for kind, label in [('human','Likely human'),('internal','Internal'),('unclassified','Historical / unknown'),('all','All recorded')] %}
           <option value="{{ kind }}" {% if traffic == kind %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
@@ -84,8 +84,8 @@
       <div class="lfv-analytics-heading"><div><h2 id="analytics-explore">Explore further</h2><p>Detailed views stay on their own pages.</p></div></div>
       <nav class="lfv-analytics-links" aria-label="Detailed analytics and admin workspaces">
         <a class="lfv-analytics-link-card lfv-analytics-link-card--visitor" href="{{ url_for('admin_analytics_visitors',start=start_day.isoformat(),end=end_day.isoformat(),traffic=traffic) }}">
-          <strong>Visitor activity</strong>
-          <span>Visits, return frequency, page history and visitor profiles</span>
+          <strong>User activity</strong>
+          <span>Browsing, DCA nominations and ballots, with individual activity details</span>
           <span class="lfv-analytics-card-arrow" aria-hidden="true">→</span>
         </a>
         <a class="lfv-analytics-link-card" href="{{ url_for('admin_vault_activity') }}">
@@ -102,14 +102,22 @@
 
     <details class="lfv-analytics-details">
       <summary>Traffic quality and technical breakdown</summary>
-      <p>Use this detail view to compare automated and internal traffic. The main dashboard defaults to likely human visits.</p>
+      <p>Known bots and crawlers are no longer stored or included in analytics. Historical or unknown traffic is retained separately; the main dashboard defaults to likely human visits.</p>
       <div class="lfv-analytics-traffic-list">
-        {% for kind, label in [('human','Likely human'),('bot','Automated / crawlers'),('internal','Internal / admin'),('unclassified','Historical / unknown')] %}
+        {% for kind, label in [('human','Likely human'),('internal','Internal / admin'),('unclassified','Historical / unknown')] %}
         <a href="{{ url_for('admin_analytics',period=period,traffic=kind,start=start_day.isoformat() if period == 'custom' else none,end=end_day.isoformat() if period == 'custom' else none) }}"><span>{{ label }}</span><strong>{{ traffic_counts.get(kind,0) }}</strong></a>
         {% endfor %}
       </div>
-      <p>All recorded page views: {{ raw_total_views }}. Known automated sources:</p>
-      <ul>{% for source,count in bot_sources[:10] %}<li>{{ source }} · {{ count }}</li>{% else %}<li>No classified automated views.</li>{% endfor %}</ul>
+      <p>All non-bot page views in this period: {{ raw_total_views }}.</p>
+      {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
+      <h3>Legacy crawler storage</h3>
+      <p>{{ bot_record_count }} known bot page-view rows and {{ crawler_counter_count }} daily crawler counters remain from earlier tracking. Human, internal and unknown records will not be deleted.</p>
+      {% if bot_record_count or crawler_counter_count %}
+      <form method="post" action="{{ url_for('admin_analytics_delete_crawler_history') }}" class="lfv-analytics-controls">
+        <input type="hidden" name="csrf_token" value="{{ purge_csrf }}">
+        <label><input type="checkbox" name="confirm" value="yes" required> Permanently delete these classified crawler records</label>
+        <button type="submit">Delete crawler history</button>
+      </form>{% endif %}
     </details>
   </main>
   <script>

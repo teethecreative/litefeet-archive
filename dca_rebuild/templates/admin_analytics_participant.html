@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Activity | The LiteFeet Vault</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dca.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/litefeet-sitewide.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-workspace.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-activity-compact.css') }}">
+</head><body class="ledger-admin">
+{% include "_admin_navigation.html" %}
+<main id="analytics-participant" class="lfv-admin-workspace compact-activity">
+{% set start=date_scope.start_day.isoformat() if date_scope else None %}{% set end=date_scope.end_day.isoformat() if date_scope else None %}
+<header><p class="activity-eyebrow">Analytics / Participant</p><h1>{{ email or ('Participant ' ~ participant[:8]|upper) }}</h1>
+<p>Participant {{ participant[:8]|upper }} · Dates in New York time</p>
+<a class="activity-link" href="{{ url_for('admin_analytics_visitors',scope='dca',start=start,end=end) }}">← User activity</a></header>
+<div class="activity-summary activity-statline"><span><strong>{{ nomination_count }}</strong> nominations</span><span><strong>{{ ballots }}</strong> ballots</span><span><strong>{{ votes_count }}</strong> selections</span><span><strong>{{ browser_count }}</strong> linked browsers</span></div>
+{% macro pager(current,pages,kind) %}
+<nav class="activity-pagination" aria-label="{{ kind }} pages">
+{% for dir,number in [('Previous',current-1),('Next',current+1)] if current>1 or current<pages %}
+{% if 1<=number<=pages %}<a class="activity-link" href="{{ url_for('admin_analytics_participant',participant=participant,start=start,end=end,votes_page=number if kind=='Votes' else vote_page,nominations_page=number if kind=='Nominations' else nomination_page,browsers_page=number if kind=='Browsers' else browser_page) }}">{{ dir }}</a>{% endif %}
+{% endfor %}<span>Page {{ current }} of {{ pages }}</span></nav>
+{% endmacro %}
+<section class="activity-panel"><h2>Nominations</h2>
+<table class="activity-table"><thead><tr><th>Nominee</th><th>Category</th><th>Submitted</th></tr></thead><tbody>
+{% for entry,nominee,category in nominations %}<tr><td data-label="Nominee">{{ nominee or 'Archived nominee' }}</td><td data-label="Category">{{ category or 'Archived category' }}</td><td data-label="Submitted">{{ short_time(entry.submitted_at) }}</td></tr>
+{% else %}<tr><td colspan="3">No nominations in this period.</td></tr>{% endfor %}</tbody></table>{{ pager(nomination_page,nomination_pages,'Nominations') }}</section>
+<section class="activity-panel"><h2>Voting activity</h2><p class="activity-note">Each selection is kept for audit and moderation. Ballot IDs group selections submitted together.</p>
+<table class="activity-table"><thead><tr><th>Selection</th><th>Ballot</th><th>Submitted</th><th>Status</th></tr></thead><tbody>
+{% for v,b,candidate,category in votes %}<tr><td data-label="Selection"><strong>{{ candidate or 'Archived nominee' }}</strong><small>{{ category or 'Archived category' }}</small></td><td data-label="Ballot">#{{ b.id }}</td><td data-label="Submitted">{{ short_time(b.submitted_at) }}</td>
+<td data-label="Status">{% if v.invalidated_at %}Invalidated<small>{{ v.invalidation_reason }}</small>{% elif not election_released %}<details class="activity-moderation"><summary>Valid · Manage</summary><form method="post" action="{{ url_for('admin_final_voting') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="invalidate"><input type="hidden" name="id" value="{{ v.id }}"><input type="hidden" name="return_participant" value="{{ participant }}"><label>Reason<input name="reason" maxlength="500" required></label><button class="activity-button" type="submit">Invalidate selection</button></form></details>{% else %}Valid{% endif %}</td></tr>
+{% else %}<tr><td colspan="4">No voting activity in this period.</td></tr>{% endfor %}</tbody></table>{{ pager(vote_page,vote_pages,'Votes') }}</section>
+<section class="activity-panel"><h2>Consent-linked browsers</h2>
+<table class="activity-table"><thead><tr><th>Browser</th><th>Views</th><th>Last seen</th><th>Details</th></tr></thead><tbody>
+{% for b in browsers %}<tr><td data-label="Browser">Visitor {{ b.visitor_id[:8]|upper }}</td><td data-label="Views">{{ b.views }}</td><td data-label="Last seen">{{ short_time(b.last_seen) }}</td><td data-label="Details"><a class="activity-link" href="{{ url_for('admin_analytics_visitor',visitor_id=b.visitor_id,traffic='human',start=start,end=end) }}">View activity →</a></td></tr>
+{% else %}<tr><td colspan="4">No consent-linked browser activity.</td></tr>{% endfor %}</tbody></table>{{ pager(browser_page,browser_pages,'Browsers') }}</section>
+</main><script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script></body></html>

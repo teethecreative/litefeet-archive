@@ -4,6 +4,8 @@ This is best-effort user-agent classification, not proof of a human identity.
 Old analytics records remain 'unclassified' because their agents weren't saved.
 """
 
+import re
+
 BOT_AGENTS = (
     ("meta-externalagent", "Meta ExternalAgent"),
     ("meta-webindexer", "Meta WebIndexer"),
@@ -60,7 +62,7 @@ def classify_traffic(user_agent, *, is_admin=False):
         if token in agent:
             return "bot", label
 
-    if any(token in agent for token in OTHER_AUTOMATION):
+    if any(token in agent for token in OTHER_AUTOMATION) or re.search(r"\b[a-z0-9_-]*bot(?:\b|/)", agent):
         return "bot", "Other automated"
 
     return "human", "Likely human browser"
