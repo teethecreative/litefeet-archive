@@ -59,7 +59,9 @@ def _validate_csrf():
 
 
 def _remember(enabled):
-    enabled = bool(enabled and not session.get("ledger_admin_authenticated")
+    enabled = bool(enabled and request.cookies.get("lfv_shared_browser") != "1"
+                   and request.form.get("shared_browser") != "1"
+                   and not session.get("ledger_admin_authenticated")
                    and not session.get("vault_host_account_id"))
     session.permanent = enabled
     if enabled:
@@ -167,7 +169,7 @@ def install_sitewide_accounts(app, factory, private_hash):
                 session["lf9e_recent_hash"] = who
                 session["lf9e_reminder_hash"] = who
                 start_site_session(request.form.get("timezone"))
-                _remember(request.form.get("remember") == "1")
+                _remember(request.form.get("remember") == "1" and request.form.get("shared_browser") != "1")
                 return redirect(target, code=303)
             flash("Email or password is incorrect. You can also sign in with an email code.", "account")
         return render_template("vault_account.html", mode="login", csrf_token=_csrf(), next_path=target)
@@ -247,6 +249,17 @@ def install_sitewide_accounts(app, factory, private_hash):
             result.headers["Cache-Control"] = "private, no-store"
             result.headers["X-Robots-Tag"] = "noindex, nofollow"
             return result
+        return response
+
+    @app.after_request
+    def shared_browser_preferences(response):
+        if request.method == "POST" and request.path in ("/account/login", "/awards/dancers-choice/verify-email") and request.form.get("shared_browser") == "1":
+            response.set_cookie("lfv_shared_browser", "1", max_age=365*86400,
+                secure=request.is_secure, httponly=True, samesite="Lax", path="/")
+            for name in ("lf_ledger_visitor", "lf_visitor_id", "lfv_engagement_consent", "lfv_engagement_token"):
+                response.delete_cookie(name, path="/")
+            session.pop("ledger_analytics_visitor_id", None)
+            session.pop("lfv_engagement_token", None)
         return response
 
     @app.after_request

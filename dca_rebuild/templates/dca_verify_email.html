@@ -26,7 +26,7 @@
 <input type="hidden" name="action" value="verify">
 <label for="verify-code">6-Digit Code</label>
 <input id="verify-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
-{% if config.get('VAULT_SITEWIDE_ACCOUNTS') %}<label style="display:flex;gap:8px;align-items:center;text-transform:none"><input type="checkbox" name="remember" value="1" {% if session.get('lfv_remember_requested') %}checked{% endif %}> Remember me on this browser for 14 days</label><input type="hidden" name="remember_present" value="1">{% endif %}
+{% if config.get('VAULT_SITEWIDE_ACCOUNTS') %}<label style="display:flex;gap:8px;align-items:center;text-transform:none"><input type="checkbox" name="remember" value="1" {% if session.get('lfv_remember_requested') %}checked{% endif %}> Remember me on this browser for 14 days</label><input type="hidden" name="remember_present" value="1"><label><input type="checkbox" name="shared_browser" value="1"> This is a shared or public computer</label>{% endif %}
 <button class="lfv-nom-followup-submit" type="submit">Verify &amp; Continue</button>
 </form>
 <form method="post">

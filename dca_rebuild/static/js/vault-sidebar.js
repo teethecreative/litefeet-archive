@@ -60,7 +60,8 @@
           if (item.active || isCurrent(item.href) || item.children.some(c => isCurrent(c.href))) {
             details.open = true; summary.dataset.active = 'true';
           }
-          details.append(summary, link(item.label + ' overview', item.href));
+          details.append(summary);
+          if (!['awards','events'].includes(item.key)) details.append(link(item.label + ' overview', item.href));
           item.children.forEach(child => details.append(link(child.label, child.href)));
           nav.append(details);
         } else nav.append(link(item.label, item.href));
@@ -70,6 +71,34 @@
     } else if (publicNav) {
       links.append(publicNav);
     }
+    // Reuse the newsletter form and its existing submit handler.
+    const footerUtilities = document.querySelector('.vault-footer-utilities');
+    if (footerUtilities) {
+      const utilities = document.createElement('div');
+      utilities.className = 'lfv-sidebar-utilities';
+      const newsletter = footerUtilities.querySelector('.ledger-footer-newsletter');
+      const privacy = footerUtilities.querySelector('.vault-privacy-link');
+      const adminLink = footerUtilities.querySelector('.lfv-footer-admin-link');
+      if (newsletter) utilities.append(newsletter);
+      if (privacy) utilities.append(privacy);
+      if (adminLink) utilities.append(adminLink);
+      sidebar.append(utilities);
+      footerUtilities.remove();
+    }
+    const access = document.createElement('details');
+    access.className = 'lfv-accessibility';
+    access.innerHTML = '<summary>Accessibility</summary><label><input type="checkbox" data-pref="text"> Larger text</label><label><input type="checkbox" data-pref="contrast"> Higher contrast</label><label><input type="checkbox" data-pref="motion"> Reduce motion</label>';
+    tools.after(access);
+    access.querySelectorAll('input').forEach(input => {
+      const key = 'lfv-access-' + input.dataset.pref;
+      try { input.checked = localStorage.getItem(key) === '1'; } catch (_) {}
+      const apply = () => root.classList.toggle(key, input.checked);
+      apply();
+      input.addEventListener('change', () => {
+        apply();
+        try { localStorage.setItem(key, input.checked ? '1' : '0'); } catch (_) {}
+      });
+    });
     document.body.prepend(sidebar, mobile, backdrop);
     document.dispatchEvent(new Event('lfv:sidebar-ready'));
     const media = window.matchMedia('(max-width: 1024px)');

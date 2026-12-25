@@ -38,6 +38,10 @@
 </form>
 {% endif %}
 </div>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="action" value="{{ 'personal' if shared_browser else 'shared' }}">
+<p>Shared browser recognition is {{ 'disabled' if shared_browser else 'enabled' }}.</p>
+<button type="submit">{{ 'Allow browser recognition' if shared_browser else 'Mark this as a shared computer' }}</button></form>
 <p>Disabling detailed analytics does not delete previously counted anonymous page views. Clearing browser cookies also prevents the Vault from matching this browser to earlier records for deletion.</p>
 </main>{% include "_footer.html" %}
 <script defer src="{{ url_for('static',filename='js/litefeet-sitewide.js') }}"></script>

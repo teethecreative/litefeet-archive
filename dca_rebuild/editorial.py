@@ -21,6 +21,13 @@ def register_writeups(app, engine, private_hash=None):
     from dca_rebuild.editorial_studio import EditorialStudio, parse_schedule, utc_now, NY
     from datetime import datetime
     studio = EditorialStudio(engine, private_hash)
+    from dca_rebuild.editorial_intake import install_editorial_intake
+
+    def categories():
+        with engine.connect() as db:
+            custom=db.execute(text("SELECT DISTINCT category FROM vault_editorial_intake WHERE status <> 'draft' ORDER BY category")).scalars().all()
+            published=db.execute(text("SELECT DISTINCT category FROM vault_writeups ORDER BY category")).scalars().all()
+        return tuple(dict.fromkeys((*CATEGORIES,*custom,*published)))
 
     def guard():
         if not session.get("ledger_admin_authenticated"):
@@ -84,21 +91,22 @@ def register_writeups(app, engine, private_hash=None):
         page=max(1,request.args.get("page",1,type=int))
         category=request.args.get("category","")
         q=request.args.get("q","").strip()[:120]
-        if category and category not in CATEGORIES:
+        if category and category not in categories():
             category=""
         where="a.status='published' AND (:category='' OR a.category=:category) AND (:q='' OR lower(a.title) LIKE :pattern OR lower(a.subtitle) LIKE :pattern OR lower(a.author) LIKE :pattern)"
         params=dict(category=category,q=q.lower(),pattern="%"+q.lower()+"%",offset=(page-1)*24)
         select="""SELECT a.*, COALESCE(m.featured,0) AS featured,
             COALESCE(v.views,0) AS views FROM vault_writeups a
             LEFT JOIN vault_editorial_meta m ON m.article_id=a.id
+            LEFT JOIN vault_editorial_feature_dates f ON f.article_id=a.id
             LEFT JOIN (SELECT article_id,SUM(count) AS views FROM vault_editorial_views GROUP BY article_id) v ON v.article_id=a.id """
         with engine.connect() as c:
             all_features=[]
             if not category and not q:
                 all_features=c.execute(text(select+""" WHERE a.status='published' ORDER BY
-                    CASE WHEN a.published_at >= :recent THEN 0 WHEN COALESCE(m.featured,0)=1 THEN 1 ELSE 2 END,
+                    CASE WHEN a.published_at >= :recent THEN 0 WHEN COALESCE(m.featured,0)=1 AND COALESCE(f.featured_at,a.published_at) >= :recent THEN 1 ELSE 2 END,
                     CASE WHEN a.published_at >= :recent THEN a.published_at END DESC,
-                    COALESCE(m.featured,0) DESC, COALESCE(v.views,0) DESC, a.published_at DESC LIMIT 3"""),
+                    CASE WHEN COALESCE(m.featured,0)=1 AND COALESCE(f.featured_at,a.published_at) >= :recent THEN 1 ELSE 0 END DESC, COALESCE(v.views,0) DESC, a.published_at DESC LIMIT 3"""),
                     {"recent":utc_now()-timedelta(days=7)}).mappings().all()
             excluded=""
             for i, item in enumerate(all_features):
@@ -110,7 +118,7 @@ def register_writeups(app, engine, private_hash=None):
         role,_=studio.role()
         stories=rows[:24]
         return render_template("editorial_public.html", stories=stories, features=features,
-            categories=CATEGORIES, category=category, q=q, page=page, more=len(rows)>24,
+            categories=categories(), category=category, q=q, page=page, more=len(rows)>24,
             can_manage=role in ("owner","editor","writer"))
     @app.get("/editorial/<article_id>")
     def vault_writeup(article_id):
@@ -179,8 +187,8 @@ def register_writeups(app, engine, private_hash=None):
         if request.method=="POST":
             check()
             action=request.form.get("action","draft")
-            if action not in ("draft","publish","save","preview","delete","submit","schedule"): abort(400)
-            if action in ("publish","schedule","delete") and role != "owner": abort(403)
+            if action not in ("draft","publish","save","preview","delete","restore","submit","schedule"): abort(400)
+            if action in ("publish","schedule","delete","restore") and role != "owner": abort(403)
             if action=="submit" and row["status"] not in ("draft","review"): abort(400)
             scheduled=None
             if action=="schedule":
@@ -188,17 +196,19 @@ def register_writeups(app, engine, private_hash=None):
                     scheduled=parse_schedule(request.form.get("scheduled_at",""))
                     if not scheduled or scheduled <= utc_now(): raise ValueError()
                 except (ValueError,TypeError): error="Choose a future publication time in New York time."
-            if action=="delete":
+            if action in ("delete","restore"):
                 if not article_id: abort(400)
+                if action=="restore" and row["status"]!="archived": abort(400)
                 with engine.begin() as c:
+                    studio.snapshot(c,row)
                     c.execute(text("DELETE FROM vault_writeup_shares WHERE article_id=:id"),{"id":article_id})
-                    c.execute(text("DELETE FROM vault_writeup_images WHERE article_id=:id"),{"id":article_id})
-                    c.execute(text("DELETE FROM vault_writeups WHERE id=:id"),{"id":article_id})
+                    c.execute(text("UPDATE vault_writeups SET status=:status,updated_at=CURRENT_TIMESTAMP WHERE id=:id"),
+                              {"id":article_id,"status":"archived" if action=="delete" else "draft"})
                 return redirect(url_for("vault_writeups_admin"))
             row.update({k:request.form.get(k,"").strip() for k in FIELDS if k!="cover_id"})
             row["body"]=clean_body(row["body"])
             row["author"]=row["author"] or "teethecreative.co"
-            if not row["title"] or len(row["title"])>250 or len(row["body"])>300000 or row["category"] not in CATEGORIES:
+            if not row["title"] or len(row["title"])>250 or len(row["body"])>300000 or row["category"] not in categories():
                 error="Enter a title (up to 250 characters), a valid category and an article under 300,000 characters."
             try: date.fromisoformat(row["event_date"])
             except ValueError: error="Enter a valid timeline date."
@@ -243,6 +253,13 @@ def register_writeups(app, engine, private_hash=None):
                         {"id":row["id"],"owner":who if role!="owner" else "main-editor",
                          "featured":int(bool(request.form.get("featured"))) if role=="owner" else meta.get("featured",0),
                          "scheduled":scheduled if action=="schedule" else (meta.get("scheduled_at") if status=="scheduled" else None)})
+                    if role=="owner":
+                        if request.form.get("featured") and not meta.get("featured"):
+                            c.execute(text("""INSERT INTO vault_editorial_feature_dates(article_id,featured_at)
+                              VALUES(:id,:now) ON CONFLICT(article_id) DO UPDATE SET featured_at=:now"""),
+                              dict(id=row["id"],now=utc_now()))
+                        elif not request.form.get("featured"):
+                            c.execute(text("DELETE FROM vault_editorial_feature_dates WHERE article_id=:id"),dict(id=row["id"]))
                     c.execute(text("""UPDATE vault_editorial_meta SET author_bio=:bio,seo_title=:title,
                         seo_description=:description WHERE article_id=:id"""),
                         {"id":row["id"],"bio":request.form.get("author_bio","")[:2000],
@@ -260,7 +277,7 @@ def register_writeups(app, engine, private_hash=None):
             from datetime import timezone
             if isinstance(schedule_local,str): schedule_local=datetime.fromisoformat(schedule_local)
             schedule_local=schedule_local.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%dT%H:%M")
-        return render_template("writeup_edit.html",article=row,categories=CATEGORIES,csrf=token(),error=error,
+        return render_template("writeup_edit.html",article=row,categories=categories(),csrf=token(),error=error,
             role=role,meta=meta,comments=comments,schedule_local=schedule_local)
     @app.post("/admin/write-ups/<article_id>/share")
     def vault_writeup_share(article_id):
@@ -316,4 +333,6 @@ def register_writeups(app, engine, private_hash=None):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
         return response
 
+    schema()
+    install_editorial_intake(app, engine, studio)
     studio.install(app, token, check)

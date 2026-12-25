@@ -4,7 +4,7 @@
   <a class="awards-brand" href="/">THE LITEFEET VAULT</a>
   <div class="lfv-fallback-navigation">
   {% for item in vault_navigation %}
-    {% if item.children %}<details><summary>{{ item.label }}</summary><a href="{{ item.href }}">{{ item.label }} overview</a>{% for child in item.children %}<a href="{{ child.href }}">{{ child.label }}</a>{% endfor %}</details>
+    {% if item.children %}<details><summary>{{ item.label }}</summary>{% if item.key not in ('awards','events') %}<a href="{{ item.href }}">{{ item.label }} overview</a>{% endif %}{% for child in item.children %}<a href="{{ child.href }}">{{ child.label }}</a>{% endfor %}</details>
     {% else %}<a href="{{ item.href }}">{{ item.label }}</a>{% endif %}
   {% endfor %}
   </div>

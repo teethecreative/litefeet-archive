@@ -21,6 +21,7 @@
     <option value="">Select a category</option>
     <option value="archive">Historical Event / Archive</option>
     <option value="gathering">Upcoming Event / Calendar</option>
+    <option value="birthday">Birthday</option>
   </select>
   <div id="lfv-submit-subtype-wrap" class="lfv-submit-subtype" hidden>
     <label for="lfv-submit-type-select">What type of information?</label>
@@ -34,6 +35,11 @@
       {% endfor %}
     </select>
   </div>
+</section>
+<section id="lfv-birthday-choice" hidden>
+  <h2>Submit your birthday</h2>
+  <p>Verify your email to add, edit or remove your public birthday.</p>
+  <a href="{{ url_for('vault_calendar_birthday') }}">Continue to birthday</a>
 </section>
 <p id="lfv-submit-select-instruction" class="lfv-submit-selection-note">Choose a submission category, then select the specific type.</p>
 <div id="lfv-general-archive-form" class="lfv-submit-selected-form" hidden>
@@ -174,6 +180,7 @@
     }
   }
   function syncCategory(kind){
+    document.getElementById('lfv-birthday-choice').hidden=kind!=='birthday';
     const valid=kind==='archive'||kind==='gathering';
     subtypeWrap.hidden=!valid;
     choice.disabled=!valid;
@@ -184,6 +191,8 @@
     }
     selectType('','');
   }
+  const initialCategory=new URLSearchParams(location.search).get('category');
+  if (initialCategory && [...category.options].some(o=>o.value===initialCategory)) { category.value=initialCategory; syncCategory(initialCategory); }
   category.addEventListener('change',function(){
     syncCategory(category.value);
   });

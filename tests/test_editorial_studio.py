@@ -47,7 +47,7 @@ def test_public_layout_draft_share_and_publish(studio_app):
     assert client.get("/editorial/"+article).status_code==404
     shared=client.post(f"/admin/write-ups/{article}/share",data={"csrf":token,"action":"create"})
     with engine.connect() as db:
-        assert db.execute(text("SELECT author_bio FROM vault_editorial_meta")).scalar()=="Editor"
+        assert db.execute(text("SELECT author_bio FROM vault_editorial_meta WHERE article_id=:id"),{"id":article}).scalar()=="Editor"
     assert shared.status_code==200
     result=client.post(f"/admin/write-ups/{article}/edit",data=form(token,"publish",featured="on",author_bio="Editor"))
     assert result.status_code==302

@@ -261,3 +261,27 @@ html.lfv-sidebar-active body main:is(#dca-ballot,#litefeet-awards,#main-content,
 html.lfv-sidebar-active body main#main-content > .lfwr-hero .lfwr-facts > * {
   background:var(--vault-surface)!important; color:var(--vault-ink)!important; border-color:var(--vault-line)!important;
 }
+
+/* Shared sidebar utilities and compact footer */
+html.lfv-sidebar-active .lfv-sidebar {gap:14px}
+.lfv-sidebar-utilities {display:grid;gap:8px;border-top:1px solid #ffffff40;padding-top:12px}
+.lfv-sidebar-utilities .ledger-footer-newsletter {padding:0!important;background:transparent!important}
+.lfv-sidebar-utilities .ledger-footer-heading {font-size:.9rem;font-weight:700;color:inherit}
+.lfv-sidebar-utilities .ledger-newsletter-form {display:flex;gap:4px;flex-wrap:wrap}
+.lfv-sidebar-utilities input[type=email] {box-sizing:border-box;min-width:0;width:100%;padding:8px;background:var(--vault-surface);color:var(--vault-ink)}
+.lfv-sidebar-utilities .ledger-newsletter-message {font-size:.78rem;color:inherit;margin:0}
+.lfv-sidebar-utilities a {color:inherit!important;padding:8px;text-decoration:underline}
+.lfv-accessibility {font-size:.85rem}
+.lfv-accessibility label {display:flex;gap:8px;align-items:center;padding:6px 0}
+.lfv-accessibility summary {cursor:pointer}
+#vault-footer {padding:12px!important;text-align:center}
+html.lfv-sidebar-active #vault-footer {background:transparent!important;color:var(--vault-muted)!important;border:0!important}
+html.lfv-sidebar-active .lfv-sidebar {background:#20252b;border-right:1px solid #555}
+html body .lfv-sidebar-links :is(a:hover,summary:hover,a[aria-current="page"],summary[data-active="true"]) {color:#fff!important;background:#ffffff18!important;border-left:3px solid #bfc6ce!important}
+html.lfv-access-text {font-size:112.5%}
+html.lfv-access-contrast {--vault-ink:#000;--vault-muted:#222;--vault-line:#555}
+html[data-theme=dark].lfv-access-contrast {--vault-ink:#fff;--vault-muted:#fff;--vault-line:#aaa}
+html.lfv-access-motion *,html.lfv-access-motion *::before,html.lfv-access-motion *::after {scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+
+.lfv-sidebar-links {min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.lfv-sidebar-utilities {flex-shrink:0}

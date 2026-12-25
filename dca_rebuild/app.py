@@ -38,7 +38,10 @@ from dca_rebuild.models import (
 from dca_rebuild.models import LedgerEra
 from dca_rebuild.lfa_2026_data import LFA_2026_WINNERS
 from dca_rebuild.traffic_classification import classify_traffic
+from dca_rebuild.email_verification import verified_nominator_hash
 from dca_rebuild.analytics_engagement import VaultPageEngagement, VaultAnalyticsIdentityLink
+from dca_rebuild.visitor_directory import VisitorNumber, ensure_number, display_number, mark_authenticated, clear_authenticated
+from dca_rebuild.visitor_actions import VisitorAction, DailyTrafficAggregate
 from dca_rebuild.request_policy import CrawlerDailyCount, record_crawler, install_request_policy
 
 app = Flask(__name__)
@@ -49,6 +52,9 @@ app.secret_key = (
 )
 
 engine = create_engine(DATABASE_URL)
+VisitorNumber.__table__.create(bind=engine, checkfirst=True)
+VisitorAction.__table__.create(bind=engine, checkfirst=True)
+DailyTrafficAggregate.__table__.create(bind=engine, checkfirst=True)
 install_request_policy(app)
 
 
@@ -158,7 +164,19 @@ def analytics_preferences():
         if not hmac.compare_digest(token,request.form.get("csrf_token","")):
             abort(400)
         action=request.form.get("action")
-        if action not in ("enable","disable") or not valid_id:
+        if action in ("shared","personal"):
+            from flask import make_response
+            response=make_response(redirect(url_for("analytics_preferences"),code=303))
+            if action=="shared":
+                response.set_cookie("lfv_shared_browser","1",max_age=365*86400,secure=request.is_secure,httponly=True,samesite="Lax",path="/")
+                for cookie in ("lf_ledger_visitor","lf_visitor_id","lfv_engagement_consent","lfv_engagement_token"):
+                    response.delete_cookie(cookie,path="/")
+                session.pop("ledger_analytics_visitor_id",None)
+                session.pop("lfv_engagement_token",None)
+            else:
+                response.delete_cookie("lfv_shared_browser",path="/")
+            return response
+        if request.cookies.get("lfv_shared_browser") == "1" or action not in ("enable","disable") or not valid_id:
             abort(400)
         response=make_response(redirect(url_for("analytics_preferences"),code=303))
         if action == "disable":
@@ -199,6 +217,7 @@ def analytics_preferences():
         return response
     response=make_response(render_template("analytics_preferences.html",
         csrf_token=token,
+        shared_browser=request.cookies.get("lfv_shared_browser")=="1",
         opted_in=request.cookies.get("lfv_engagement_consent")=="1",
         email_verified=bool(verified_hash),
         email_linked=bool(link and verified_hash and
@@ -282,12 +301,7 @@ def record_ledger_page_view(response):
         is_admin=bool(session.get("ledger_admin_authenticated")),
     )
 
-    if traffic_type == "bot":
-        # Keep only daily source totals for new crawler traffic.
-        try:
-            record_crawler(engine, traffic_source or "Other automated", datetime.now(ZoneInfo("America/New_York")).date())
-        except Exception:
-            app.logger.exception("Crawler analytics aggregation failed")
+    if traffic_type != "human" or request.cookies.get("lfv_shared_browser") == "1":
         return response
     else:
         # First-party browser identity survives new Flask sessions.
@@ -321,6 +335,14 @@ def record_ledger_page_view(response):
             or now - previous.viewed_at >= timedelta(minutes=30)
         )
 
+        number = ensure_number(db, visitor_id)
+        if request.cookies.get("lfv_engagement_consent") == "1" and db.get(VaultAnalyticsIdentityLink, visitor_id) and verified_nominator_hash():
+            mark_authenticated(db, visitor_id)
+        # Ignore immediate reloads of the same page.
+        recent = db.query(LedgerPageView).filter_by(visitor_id=visitor_id, path=request.path[:500], traffic_type=traffic_type).order_by(LedgerPageView.viewed_at.desc()).first()
+        if recent and now - recent.viewed_at < timedelta(seconds=30):
+            db.commit()
+            return response
         db.add(LedgerPageView(
             visitor_id=visitor_id,
             path=request.path[:500],
@@ -5021,15 +5043,32 @@ def admin_analytics_visitors():
     minimum = max(
         1, min(request.args.get("min_views", 1, type=int) or 1, 100000)
     )
-    per_page = 10
+    per_page = 25
     date_scope = ledger_analytics_date_scope()
     traffic = request.args.get("traffic", "human")
     if traffic not in ("human", "bot", "internal", "unclassified", "all"):
+        abort(400)
+    identity_filter = request.args.get("identity", "all")
+    activity_filter = request.args.get("activity", "all")
+    if identity_filter not in ("all", "verified", "maybe", "anonymous") or activity_filter not in ("all", "actions"):
         abort(400)
 
     db = SessionLocal()
     try:
         scoped_views = db.query(LedgerPageView)
+        linked_ids = db.query(VaultAnalyticsIdentityLink.visitor_id)
+        verified_ids = db.query(VisitorNumber.visitor_id).filter(VisitorNumber.authenticated_until > datetime.utcnow())
+        if identity_filter == "verified":
+            scoped_views = scoped_views.filter(LedgerPageView.visitor_id.in_(verified_ids))
+        elif identity_filter == "maybe":
+            scoped_views = scoped_views.filter(LedgerPageView.visitor_id.in_(linked_ids), ~LedgerPageView.visitor_id.in_(verified_ids))
+        elif identity_filter == "anonymous":
+            scoped_views = scoped_views.filter(~LedgerPageView.visitor_id.in_(linked_ids), ~LedgerPageView.visitor_id.in_(verified_ids))
+        if activity_filter == "actions":
+            action_ids = db.query(VisitorAction.visitor_id)
+            if date_scope:
+                action_ids = action_ids.filter(VisitorAction.occurred_at >= date_scope["start_utc"], VisitorAction.occurred_at < date_scope["end_utc"])
+            scoped_views = scoped_views.filter(LedgerPageView.visitor_id.in_(action_ids))
         if traffic != "all":
             scoped_views = scoped_views.filter(LedgerPageView.traffic_type == traffic)
 
@@ -5058,12 +5097,17 @@ def admin_analytics_visitors():
         )
 
         if search:
+            import re
+            number_match = re.fullmatch(r"U(\d+)", search, re.IGNORECASE)
+            numbered = (db.query(VisitorNumber.visitor_id).filter(VisitorNumber.id == int(number_match.group(1)))
+                        if number_match else False)
             matching_ids = (
                 scoped_views.with_entities(
                     LedgerPageView.visitor_id
                 )
                 .filter(
                     or_(
+                        LedgerPageView.visitor_id.in_(numbered) if number_match else False,
                         LedgerPageView.visitor_id.ilike("%" + search + "%"),
                         LedgerPageView.path.ilike("%" + search + "%"),
                         LedgerPageView.visitor_id.in_(db.query(VaultAnalyticsIdentityLink.visitor_id).join(DCANominationContact, DCANominationContact.submitter_hash == VaultAnalyticsIdentityLink.submitter_hash).filter(DCANominationContact.email_address.ilike("%" + search + "%"))) if traffic in ("human", "all") else False,
@@ -5107,8 +5151,17 @@ def admin_analytics_visitors():
 
         human_ids = {item.visitor_id for item in visitors if item.traffic_type == "human"}
         linked_emails = dict(db.query(VaultAnalyticsIdentityLink.visitor_id, DCANominationContact.email_address).join(DCANominationContact, DCANominationContact.submitter_hash == VaultAnalyticsIdentityLink.submitter_hash).filter(VaultAnalyticsIdentityLink.visitor_id.in_(human_ids)).all()) if human_ids else {}
+        numbers = {}
+        states = {}
+        for item in visitors:
+            number = ensure_number(db, item.visitor_id)
+            numbers[item.visitor_id] = display_number(number.id)
+            states[item.visitor_id] = ("Verified" if number.authenticated_until and number.authenticated_until > datetime.utcnow()
+                else "Maybe" if item.visitor_id in linked_emails else "Anonymous")
+        db.commit()
         return render_template(
             "admin_analytics_visitors.html",
+            numbers=numbers, identity_states=states, identity_filter=identity_filter, activity_filter=activity_filter,
             linked_emails=linked_emails,
             traffic=traffic,
             visitors=visitors,
@@ -5225,6 +5278,8 @@ def admin_analytics_visitor(visitor_id):
         return render_template(
             "admin_analytics_visitor.html",
             visitor_id=visitor_id,
+            actions=db.query(VisitorAction).filter_by(visitor_id=visitor_id).order_by(VisitorAction.occurred_at.desc()).limit(100).all(),
+            display_id=display_number((db.query(VisitorNumber).filter_by(visitor_id=visitor_id).first() or VisitorNumber()).id),
             traffic=traffic,
             traffic_type=(activity[0].traffic_type if activity else "unclassified"),
             traffic_source=(activity[0].traffic_source if activity else None),

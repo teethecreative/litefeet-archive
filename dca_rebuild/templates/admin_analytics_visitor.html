@@ -62,12 +62,13 @@ href="{{ url_for('static', filename='css/dca.css') }}">
     {% endif %}
 
     <p class="analytics-session-id">
-        SESSION ID: <code>{{ visitor_id }}</code> · {{ traffic_type|upper }}{% if traffic_source %} · {{ traffic_source }}{% endif %}
+        SESSION ID: <code>{{ display_id or "Unassigned" }}</code> · {{ traffic_type|upper }}{% if traffic_source %} · {{ traffic_source }}{% endif %}
     </p>
 
     {% if verified_profile_email %}
     <p class="analytics-footnote">Verified email linked with explicit consent: <strong>{{ verified_profile_email }}</strong>. The opt-in includes existing and future analytics for this browser ID.</p>
     {% endif %}
+    {% if actions %}<section class="admin-module-section"><h2>Meaningful activity</h2><ul>{% for action in actions %}<li>{{ action.action }} · {{ action.occurred_at }} UTC</li>{% endfor %}</ul></section>{% endif %}
     <div class="analytics-metrics">
         <article class="analytics-metric">
             <div class="label">AVG. ACTIVE TIME</div>

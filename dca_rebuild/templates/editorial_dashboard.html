@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/editorial-studio.css') }}">
 <div class="ed-studio">
 <header><p class="ed-kicker">ADMIN / EDITORIAL</p><h1>Editorial Studio</h1>
-<div class="ed-studio-actions"><a class="button primary" href="{{ url_for('vault_writeup_edit') }}">Create article</a><a href="{{ url_for('vault_timeline_editorial') }}">View public editorial</a>{% if role=='owner' %}<a href="{{ url_for('editorial_roles') }}">Manage team</a><a href="{{ url_for('editorial_comment_moderation') }}">Moderate comments</a>{% endif %}</div></header>
+<div class="ed-studio-actions"><a href="{{ url_for('editorial_intake_admin') }}">Review community submissions</a><a class="button primary" href="{{ url_for('vault_writeup_edit') }}">Create article</a><a href="{{ url_for('vault_timeline_editorial') }}">View public editorial</a>{% if role=='owner' %}<a href="{{ url_for('editorial_roles') }}">Manage team</a><a href="{{ url_for('editorial_comment_moderation') }}">Moderate comments</a>{% endif %}</div></header>
 <section class="ed-studio-panels" aria-label="Editorial overview">
 <div class="ed-panel"><h2>Work queue</h2><p>Drafts {{ counts.get('draft',0) }} · In review {{ counts.get('review',0) }}</p><p>Scheduled {{ counts.get('scheduled',0) }} · Published {{ counts.get('published',0) }}</p></div>
 <div class="ed-panel"><h2>Publishing calendar</h2><ul>{% for a in calendar %}<li><a href="{{ url_for('vault_writeup_edit',article_id=a.id) }}">{{ a.title }}</a> · {{ a.scheduled_at }} UTC</li>{% else %}<li>No scheduled articles.</li>{% endfor %}</ul></div>

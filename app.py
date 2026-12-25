@@ -1847,6 +1847,9 @@ def build_controversy_queue():
 
 @app.before_request
 def track_public_site_visit():
+    from dca_rebuild.traffic_classification import classify_traffic
+    if request.cookies.get("lfv_shared_browser") == "1" or classify_traffic(request.headers.get("User-Agent"))[0] != "human":
+        return
     if request.endpoint == "static":
         return
 

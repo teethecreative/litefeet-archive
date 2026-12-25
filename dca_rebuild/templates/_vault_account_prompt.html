@@ -36,6 +36,7 @@
 <label for="vault-onboard-email">Email address</label>
 <input id="vault-onboard-email" type="email" name="email" autocomplete="email" maxlength="254" required>
 <label class="vault-remember"><input type="checkbox" name="remember" value="1"> Remember me on this browser for 14 days</label>
+<label class="vault-remember"><input type="checkbox" name="shared_browser" value="1"> This is a shared or public computer</label>
 <button type="submit">Send verification code</button>
 </form>
 <p><a href="{{ url_for('vault_account_login', next=account_next) }}">Log in with a password</a></p>
