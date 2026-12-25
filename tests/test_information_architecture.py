@@ -159,6 +159,7 @@ def test_responsive_sidebar_theme_and_navigation(website,width):
             assert sidebar.evaluate('n=>getComputedStyle(n).backgroundColor')=='rgb(16, 36, 64)'
             assert sidebar.get_by_role('textbox',name='Email address').is_visible()
             assert sidebar.get_by_role('button',name='Subscribe').is_visible()
+            assert sidebar.locator('a[href="/privacy/analytics"]').count()==0
             if width<768:
                 page.keyboard.press('Escape')
                 assert not sidebar.is_visible()
@@ -172,6 +173,9 @@ def test_responsive_sidebar_theme_and_navigation(website,width):
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.reload()
             assert page.locator('html').get_attribute('data-theme')=='dark'
+            page.goto(base+'/about')
+            assert page.locator('#lfv-sidebar a[href="/privacy/analytics"]').count()==0
+            assert page.get_by_role('link',name='Privacy preferences',exact=True).is_visible()
             fallback=browser.new_page(java_script_enabled=False)
             fallback.goto(base+'/')
             assert fallback.get_by_role('navigation',name='Main navigation').is_visible()
