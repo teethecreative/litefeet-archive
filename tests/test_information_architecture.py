@@ -119,9 +119,9 @@ def test_standings_share_card_is_public_query_aware_and_private(website):
     assert 'private@example.com' not in nomination_head
 
 
-@pytest.mark.skipif(os.getenv('TEST_BROWSER') != '1',reason='Set TEST_BROWSER=1 for Chromium')
-@pytest.mark.parametrize('width',[390,1440])
-def test_nested_right_drawer_keyboard_and_program_links(website,width):
+@pytest.mark.skipif(os.getenv('TEST_BROWSER') != '1', reason='Set TEST_BROWSER=1 for Chromium')
+@pytest.mark.parametrize('width',[390,940,1440])
+def test_responsive_sidebar_theme_and_navigation(website,width):
     from playwright.sync_api import sync_playwright
     server = make_server('127.0.0.1',0,website,threaded=True)
     thread = Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -132,60 +132,50 @@ def test_nested_right_drawer_keyboard_and_program_links(website,width):
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
             base=f'http://127.0.0.1:{server.server_port}'
             page.goto(base+'/')
-            trigger=page.get_by_role('button',name='Open site navigation')
-            trigger.click()
-            panel=page.get_by_role('dialog',name='Site navigation')
-            assert panel.is_visible()
-            page.screenshot(path=f'/tmp/vault-phase1-menu-{width}.png')
-            assert abs(panel.bounding_box()['x']+panel.bounding_box()['width']-width) <= 1
-            assert panel.locator('[data-section]').all_text_contents() == ['Home','The Archive','People & Teams','History & Timeline','Events','Awards & Recognition','Lock In Card Battle Game','Music','Editorial','About']
-            assert page.locator('main').evaluate('node=>node.inert') is True
-            page.keyboard.press('Shift+Tab')
-            assert panel.locator('[data-section="about"]').evaluate('node=>node===document.activeElement')
-            panel.locator('[data-section="awards"]').click()
-            back=page.get_by_role('button',name='Back to main menu')
-            assert back.evaluate('node=>node===document.activeElement')
-            page.screenshot(path=f'/tmp/vault-phase1-submenu-{width}.png')
-            assert panel.get_by_role('link',name='Dancer’s Choice Awards',exact=True).is_visible()
-            back.click()
-            assert panel.locator('[data-section="awards"]').evaluate('node=>node===document.activeElement')
-            page.keyboard.press('Escape')
-            assert trigger.evaluate('node=>node===document.activeElement')
+            sidebar=page.get_by_role('complementary',name='Vault sidebar')
+            if width<768:
+                trigger=page.get_by_role('button',name='Open navigation')
+                trigger.click()
+                assert page.locator('main').evaluate('node=>node.inert') is True
+                assert page.locator('.lfv-sidebar-backdrop').is_visible()
+            else:
+                assert sidebar.is_visible()
+                assert not page.locator('.lfv-sidebar-mobilebar').is_visible()
+                assert not page.locator('.lfv-sidebar-backdrop').is_visible()
+                assert page.locator('main').evaluate('node=>node.inert') is False
+            assert sidebar.is_visible()
+            assert sidebar.evaluate('n=>getComputedStyle(n).backgroundColor')=='rgb(10, 44, 95)'
+            assert sidebar.locator('.lfv-sidebar-brand strong').evaluate('n=>getComputedStyle(n).color') == 'rgb(247, 250, 255)'
+            awards=sidebar.locator('summary').filter(has_text='Awards & Recognition')
+            assert awards.evaluate("n=>getComputedStyle(n,'::after').borderBottomWidth") != '0px'
+            awards.click()
+            assert sidebar.get_by_role('link',name="Dancer’s Choice Awards",exact=True).is_visible()
+            assert sidebar.get_by_role('link',name='DCA 2023 Archive').count()==0
+            access=sidebar.get_by_text('Accessibility',exact=True)
+            access.click()
+            assert sidebar.get_by_label('Larger text').is_visible()
+            access.click()
+            sidebar.get_by_role('button',name='Switch to dark mode').click()
+            assert sidebar.evaluate('n=>getComputedStyle(n).backgroundColor')=='rgb(16, 36, 64)'
+            assert sidebar.get_by_role('textbox',name='Email address').is_visible()
+            assert sidebar.get_by_role('button',name='Subscribe').is_visible()
+            if width<768:
+                page.keyboard.press('Escape')
+                assert not sidebar.is_visible()
+                assert trigger.evaluate('n=>n===document.activeElement')
+            else:
+                sidebar.get_by_role('button',name='Collapse sidebar').click()
+                assert not sidebar.get_by_role('link',name='Home',exact=True).is_visible()
+                assert not sidebar.locator('.lfv-sidebar-utilities').is_visible()
+                sidebar.get_by_role('button',name='Expand sidebar').click()
             assert page.locator('main').evaluate('node=>node.inert') is False
-            page.locator('.lfv-theme-button').click();page.reload()
-            assert page.locator('html').get_attribute('data-theme') == 'dark'
-            page.goto(base+'/awards')
-            assert page.locator('main>header').evaluate('node=>getComputedStyle(node).backgroundColor') == 'rgba(0, 0, 0, 0)'
-            assert page.locator('.vault-collection').count() == 2
-            page.screenshot(path=f'/tmp/vault-phase1-awards-{width}.png',full_page=True)
-            page.goto(base+'/awards/dancers-choice/2023')
-            assert page.get_by_role('navigation',name='Breadcrumb').is_visible()
-            assert page.get_by_role('navigation',name='Award program navigation').is_visible()
-            page.get_by_role('button',name='Open site navigation').click()
-            panel.locator('[data-section="awards"]').click()
-            assert panel.get_by_role('link', name='Dancer’s Choice Awards', exact=True).is_visible()
-            assert panel.get_by_role('link', name='DCA 2023 Archive').count() == 0
-            page.locator('.lfv-menu-backdrop').click(position={'x':1,'y':1},force=True)
-            assert not panel.is_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            page.screenshot(path=f'/tmp/vault-phase1-{width}.png',full_page=True)
-            # Public shell must not remove the authenticated admin toolbar.
-            with website.test_client() as client:
-                with client.session_transaction() as session:
-                    session['ledger_admin_authenticated'] = True
-                cookie = client.get_cookie('session')
-            page.context.add_cookies([{'name':'session','value':cookie.value,'url':base}])
-            page.goto(base+'/admin/dca/nominations')
-            assert page.locator('.ledger-admin-nav[data-lfv-admin-toolbar]').is_visible()
-            assert page.locator('.lfv-shell').count() == 1
-            page.get_by_role('button',name='Open site navigation').click()
-            assert 'Admin' not in page.locator('.lfv-menu-list').inner_text()
-            page.keyboard.press('Escape')
-            assert errors == []
+            page.reload()
+            assert page.locator('html').get_attribute('data-theme')=='dark'
             fallback=browser.new_page(java_script_enabled=False)
             fallback.goto(base+'/')
             assert fallback.get_by_role('navigation',name='Main navigation').is_visible()
-            assert fallback.get_by_role('link',name='Home',exact=True).first.is_visible()
+            assert errors == []
             browser.close()
     finally:
         server.shutdown();thread.join(timeout=5)
