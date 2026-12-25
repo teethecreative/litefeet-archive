@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Analytics Preferences | The LiteFeet Vault</title>
+<title>Privacy | The LiteFeet Vault</title>
 {% include "_vault_styles.html" %}
 <style>
 .lfv-privacy{box-sizing:border-box;max-width:780px;padding:50px 22px 85px;margin:auto;color:var(--lfv-ink);}
@@ -14,8 +14,18 @@
 </style></head><body>
 {% include "_navigation.html" %}
 <main class="lfv-privacy">
-<p>THE LITEFEET VAULT / PRIVACY</p><h1>Analytics preferences</h1>
-<p>The Vault already records basic anonymous page loads. You can separately choose to share approximate active time on public pages, measured only while your tab is visible and focused.</p>
+<p>THE LITEFEET VAULT / PRIVACY</p><h1>Privacy preferences</h1>
+<p>The Vault records basic page views using a browser identifier to understand how the site is used. Basic analytics are on by default; you can turn them off at any time without losing access to the site.</p>
+<div class="card">
+<p><strong>Basic analytics: {{ 'Off' if shared_browser else 'On' }}</strong></p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="action" value="{{ 'personal' if shared_browser else 'shared' }}">
+<button type="submit">{{ 'Turn analytics on' if shared_browser else 'Turn analytics off' }}</button></form>
+<p>Turning analytics off stops future browser-level analytics and clears the browser identifier. It does not erase previously recorded page views. {% if opted_in %}To also delete active-time records and unlink your verified email, use the deletion option below before turning analytics off.{% endif %}</p>
+</div>
+{% if not shared_browser %}
+<h2>Optional detailed analytics</h2>
+<p>You can separately choose to share approximate active time on public pages, measured only while your tab is visible and focused.</p>
 <p><strong>Active-time collection: {{ 'Enabled' if opted_in else 'Disabled' }}</strong></p>
 <div class="card">
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -38,11 +48,7 @@
 </form>
 {% endif %}
 </div>
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<input type="hidden" name="action" value="{{ 'personal' if shared_browser else 'shared' }}">
-<p>Shared browser recognition is {{ 'disabled' if shared_browser else 'enabled' }}.</p>
-<button type="submit">{{ 'Allow browser recognition' if shared_browser else 'Mark this as a shared computer' }}</button></form>
-<p>Disabling detailed analytics does not delete previously counted anonymous page views. Clearing browser cookies also prevents the Vault from matching this browser to earlier records for deletion.</p>
+{% endif %}
 </main>{% include "_footer.html" %}
 <script defer src="{{ url_for('static',filename='js/litefeet-sitewide.js') }}"></script>
 </body></html>
