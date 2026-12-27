@@ -146,3 +146,7 @@ def register_writeups(app, engine, is_admin):
     def vault_writeup_preview(article_id):
         guard()
         return article_view(read(article_id),True)
+
+
+    from writeup_shares import register_writeup_shares
+    register_writeup_shares(app, engine, guard, token, check, read, clean_body)

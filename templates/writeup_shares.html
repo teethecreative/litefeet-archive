@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Share preview | The LiteFeet Vault{% endblock %}
+{% block content %}
+<section style="max-width:760px;margin:auto">
+<p><a href="{{ url_for('vault_writeup_preview',article_id=article.id) }}">Back to preview</a></p>
+<h1>Share preview</h1>
+<p>{{ article.title }}</p>
+<p>Links give access to this write-up only. Anyone with the link can use its assigned permissions for seven days or until you revoke it.</p>
+<ul>
+<li><strong>View only</strong> lets someone read the preview without changing it.</li>
+<li><strong>Writer</strong> can edit the article body.</li>
+<li><strong>Editor</strong> can edit the title, subtitle and body.</li>
+<li><strong>Admin</strong> can edit and publish this write-up.</li>
+</ul>
+<p>Published write-ups are read-only through shared links.</p>
+<form method="post" class="card">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="create">
+<label>Access role
+<select name="role"><option value="viewer">View only</option><option value="writer">Writer</option><option value="editor">Editor</option><option value="admin">Admin</option></select>
+</label>
+<button type="submit">Create share link</button>
+</form>
+{% if new_url %}
+<div class="card" style="margin-top:1rem">
+<label for="share-url">New share link</label>
+<input id="share-url" value="{{ new_url }}" readonly style="width:100%" onclick="this.select()">
+<button type="button" id="copy-share">Copy link</button>
+<p id="copy-status" role="status"></p>
+<script>
+document.getElementById('copy-share').addEventListener('click', async function(){
+  const input = document.getElementById('share-url');
+  try { await navigator.clipboard.writeText(input.value); document.getElementById('copy-status').textContent = 'Link copied.'; }
+  catch(e) { input.focus(); input.select(); document.getElementById('copy-status').textContent = 'Select and copy the link.'; }
+});
+</script>
+</div>
+{% endif %}
+<h2>Share links</h2>
+{% for share in shares %}
+<div class="card" style="margin-bottom:10px">
+<strong>{{ share.role|title }}</strong> · {{ 'Revoked' if share.revoked else 'Expired' if share.expires_at <= now else 'Active' }}
+{% if not share.revoked and share.expires_at > now %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="revoke">
+<input type="hidden" name="share_id" value="{{ share.id }}">
+<button type="submit">Revoke link</button>
+</form>
+{% endif %}
+</div>
+{% else %}<p>No share links yet.</p>{% endfor %}
+</section>
+{% endblock %}
