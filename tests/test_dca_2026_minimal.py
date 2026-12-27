@@ -127,3 +127,28 @@ def test_public_final_ballot_does_not_render_vote_totals():
     source = template.read_text(encoding='utf-8')
     assert 'p.total' not in source
     assert 'ranking order only' in source
+
+
+def test_automatic_runoff_opens_once_for_tied_leaders():
+    from datetime import timedelta
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from dca_rebuild.final_voting import (
+        Base, TABLES, Election, Category, Candidate, END, open_due_runoffs,
+    )
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=TABLES)
+    with Session(engine) as db:
+        election = Election(id=1, initialized=True, paused=False, released=False)
+        category = Category(id=1, name="Test category", position=1)
+        db.add_all([election, category])
+        for i in (1, 2):
+            db.add(Candidate(id=i, category_id=1, name=str(i),
+                             nomination_count=1, position=i, active=True))
+        db.flush()
+        assert open_due_runoffs(db, election, END - timedelta(seconds=1)) == 0
+        assert open_due_runoffs(db, election, END) == 1
+        assert category.runoff_round == 1
+        assert category.runoff_end == END + timedelta(hours=72)
+        assert open_due_runoffs(db, election, END + timedelta(minutes=1)) == 0
+        assert all(p.runoff for p in db.query(Candidate).all())
