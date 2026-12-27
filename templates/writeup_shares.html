@@ -7,6 +7,7 @@
 <p>{{ article.title }}</p>
 <p>Links give access to this write-up only. Anyone with the link can use its assigned permissions for seven days or until you revoke it.</p>
 <ul>
+<li><strong>View only</strong> lets someone read the preview without changing it.</li>
 <li><strong>Writer</strong> can edit the article body.</li>
 <li><strong>Editor</strong> can edit the title, subtitle and body.</li>
 <li><strong>Admin</strong> can edit and publish this write-up.</li>
@@ -16,7 +17,7 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="action" value="create">
 <label>Access role
-<select name="role"><option value="writer">Writer</option><option value="editor">Editor</option><option value="admin">Admin</option></select>
+<select name="role"><option value="viewer">View only</option><option value="writer">Writer</option><option value="editor">Editor</option><option value="admin">Admin</option></select>
 </label>
 <button type="submit">Create share link</button>
 </form>

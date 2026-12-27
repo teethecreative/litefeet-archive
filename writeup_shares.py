@@ -10,7 +10,7 @@ import bleach
 from markupsafe import Markup
 from sqlalchemy import text
 
-ROLES = ("admin", "editor", "writer")
+ROLES = ("viewer", "admin", "editor", "writer")
 LIFETIME = 7 * 24 * 60 * 60
 
 
@@ -73,7 +73,7 @@ def register_writeup_shares(app, engine, guard, token, check, read, clean_body):
                     VALUES (:id,:article,:hash,:role,:expires,0)"""),
                     {"id": uuid4().hex, "article": article_id, "hash": digest(secret),
                      "role": role, "expires": int(time.time()) + LIFETIME})
-            return manage_page(article_id, url_for("vault_shared_writeup", secret=secret, _external=True))
+            return manage_page(article_id, url_for("vault_shared_writeup", secret=secret, _external=True, _scheme="https"))
         if action == "revoke":
             with engine.begin() as conn:
                 conn.execute(text("""UPDATE vault_writeup_shares SET revoked=1
@@ -93,7 +93,7 @@ def register_writeup_shares(app, engine, guard, token, check, read, clean_body):
     def vault_shared_writeup_edit(secret):
         share = resolve(secret)
         row = read(share["article_id"])
-        if row["status"] != "draft":
+        if share["role"] == "viewer" or row["status"] != "draft":
             abort(403)
         if request.method == "POST":
             check()

@@ -3,7 +3,7 @@
 {% block content %}
 <article style="max-width:820px;margin:auto;overflow-wrap:anywhere">
 <p><strong>Private preview</strong> · {{ role|title }} access</p>
-{% if article.status == 'draft' %}<p><a href="{{ url_for('vault_shared_writeup_edit',secret=secret) }}">Edit write-up</a></p>{% endif %}
+{% if role != 'viewer' and article.status == 'draft' %}<p><a href="{{ url_for('vault_shared_writeup_edit',secret=secret) }}">Edit write-up</a></p>{% endif %}
 <p>{{ article.category }} · <time datetime="{{ article.event_date }}">{{ article.event_date }}</time></p>
 <h1 style="font-size:clamp(2rem,4vw,3.2rem);line-height:1.15">{{ article.title }}</h1>
 {% if article.subtitle %}<p>{{ article.subtitle }}</p>{% endif %}

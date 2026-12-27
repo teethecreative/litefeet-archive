@@ -63,6 +63,18 @@ class WriteupSharingTests(unittest.TestCase):
             'csrf': self.csrf(), 'action': 'revoke', 'share_id': share_id})
         self.assertEqual(visitor.get(link).status_code, 404)
 
+    def test_viewer_and_expiration(self):
+        link = self.share('viewer')
+        visitor = self.app.test_client()
+        response = visitor.get(link)
+        self.assertIn('Draft', response.text)
+        self.assertNotIn('Edit write-up', response.text)
+        self.assertEqual(visitor.get(link + '/edit').status_code, 403)
+        self.assertEqual(visitor.post(link + '/edit').status_code, 403)
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE vault_writeup_shares SET expires_at=0"))
+        self.assertEqual(visitor.get(link).status_code, 404)
+
     def test_editor_and_admin(self):
         editor = self.share('editor')
         admin = self.share('admin')
