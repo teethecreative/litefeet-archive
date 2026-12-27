@@ -60,14 +60,14 @@ PAGES.update({
     "/about": ("Why The Vault Exists | The LiteFeet Vault", "Discover why The LiteFeet Vault was created and explore the people, culture, history, and community contributions it aims to preserve."),
 
 
-    "/awards/dancers-choice/nominations": ("Nominate for Dancer's Choice Awards 2026 | The LiteFeet Vault", "Browse official and write-in categories. Nominate or support a LiteFeet community member once per category every rolling 24 hours."),
+    "/awards/dancers-choice/nominations": ("Dancer's Choice Awards 2026 Nominations | The LiteFeet Vault", "Review the 2026 nomination categories and standings. The nomination period has closed."),
 })
 
 # Public short links are real pages, not third-party shortening services.
 # Legacy deep links still render and share the same canonical short URL.
 PAGES["/write-ins"] = (
     "Write-In Categories | Dancer's Choice Awards 2026 | The LiteFeet Vault",
-    "Explore community-suggested categories for the 2026 Dancer's Choice Awards. Find a category, nominate someone and help build support for its inclusion.",
+    "Explore community-suggested categories for the 2026 Dancer's Choice Awards. Review community-suggested categories and their nomination history.",
 )
 CANONICAL_ALIASES = {
     "/awards/dancers-choice/2026": "/awards/dancers-choice/2026/voting",

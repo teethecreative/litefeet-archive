@@ -351,10 +351,11 @@ def install_information_architecture(app, ns):
                             archive_pagination=filtered, archive_collections=COLLECTIONS,
                             archive_start_page=current_page)
 
+    @app.get('/timeline', endpoint='vault_legacy_timeline')
     @app.get('/archive/history', endpoint='vault_history_guide')
     def history_guide():
         # Preserve bookmarks: source-linked research now lives in the unified timeline.
-        return redirect(url_for('vault_timeline'), code=302)
+        return redirect(url_for('vault_timeline', **{key: request.args[key] for key in ('collection', 'q', 'year', 'page', 'view') if key in request.args}), code=302)
 
     @app.get('/archive/api/records', endpoint='vault_archive_api')
     def archive_api():

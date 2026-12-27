@@ -175,14 +175,40 @@ def rows(db,e,t,admin=False):
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
         writein_ids={row[0] for row in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
         if c.runoff_round and not e.released:people=[p for p in people if p.runoff]
-        people.sort(key=lambda p:(-totals.get(p.id,0),p.position))
+        people.sort(key=lambda p:(not p.runoff if c.runoff_round else False,-totals.get(p.id,0),p.position))
         ranked=[];last=None;rank=0
         for i,p in enumerate(people,1):
             count=totals.get(p.id,0)
-            if count!=last:rank=i;last=count
-            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin or e.released else None,writein=p.id in writein_ids))
+            rank_key=(p.runoff if c.runoff_round else True,count)
+            if rank_key!=last:rank=i;last=rank_key
+            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin else None,writein=p.id in writein_ids))
         result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,people=ranked))
     return result
+def open_due_runoffs(db,e,t):
+    """Open tied categories once regular voting or the previous runoff ends."""
+    if t<END or e.released or e.paused or not e.initialized:
+        return 0
+    totals=tally(db)
+    opened=0
+    for c in db.query(Category).order_by(Category.id):
+        if c.paused or (c.runoff_end and t<c.runoff_end):
+            continue
+        people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
+        pool=[p for p in people if p.runoff] if c.runoff_round else people
+        best=max((totals.get(p.id,0) for p in pool),default=-1)
+        tied=[p for p in pool if totals.get(p.id,0)==best]
+        if len(tied)<2:
+            continue
+        for p in people:
+            p.runoff=p in tied
+        c.runoff_round+=1
+        c.runoff_end=t+timedelta(hours=72)
+        db.add(Audit(action="auto_runoff",detail=f"Category {c.id}; round {c.runoff_round}; ends {c.runoff_end.isoformat()} UTC"))
+        opened+=1
+    if opened:
+        db.flush()
+    return opened
+
 def install_final_voting(app,ns):
     factory=ns["SessionLocal"]
     Base.metadata.create_all(bind=ns["engine"],tables=TABLES,checkfirst=True)
@@ -198,6 +224,7 @@ def install_final_voting(app,ns):
                 db.flush()
             if not e.released:
                 activate_pending_writeins(db)
+                open_due_runoffs(db,e,t)
         return e
     def csrf():
         return session.setdefault("dca_final_csrf",secrets.token_urlsafe(32))
@@ -205,6 +232,17 @@ def install_final_voting(app,ns):
         if not secrets.compare_digest(request.form.get("csrf_token",""),csrf()):abort(400)
     def identity():
         return verified_nominator_hash() if verification_enabled() else None
+    @app.get("/awards/dancers-choice/2026/results")
+    def dca_final_results():
+        t=now()
+        with factory.begin() as db:
+            e=prepare(db,t)
+            categories=rows(db,e,t) if e.released else []
+            winners=[dict(category=c["name"],person=p["name"],writein=p["writein"])
+                     for c in categories for p in c["people"] if p["rank"]==1]
+            return render_template("dca_final_results.html",released=e.released,
+                                   winners=winners,categories=categories,year=2026)
+
     @app.route("/awards/dancers-choice/2026/voting",methods=["GET","POST"])
     def dca_final_voting():
         try:
@@ -335,9 +373,9 @@ def install_final_voting(app,ns):
                     for p in ps:p.runoff=p in tied
                     c.runoff_round+=1;c.runoff_end=t+timedelta(hours=72);detail=str(c.id)
                 elif action=="release":
-                    if t<END:abort(409)
+                    if t<END or not e.initialized:abort(409)
                     for c in rows(db,e,t,admin=True):
-                        if c["open"] or len([p for p in c["people"] if p["rank"]==1])>1:abort(409,"Resolve all first-place ties and runoffs first.")
+                        if (c["end"] and t<c["end"]) or c["paused"] or c["open"] or len([p for p in c["people"] if p["rank"]==1])>1:abort(409,"Resolve all first-place ties, paused categories and runoffs first.")
                     e.released=True
                 else:abort(400)
                 db.add(Audit(action=action,detail=detail));return redirect(url_for("admin_final_voting"),code=303)
