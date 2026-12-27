@@ -75,3 +75,10 @@ def test_timeline_dates_use_full_month_names_on_page_and_api(website):
     dated = next(item for item in records if item["slug"] == "litefeet-massacre-pt2-2026")
     assert dated["meta_parts"] == ["2026", "October", "24", "EVENTS", "HypeItUpTV"]
     assert dated["date"] == "2026-10-24"
+
+
+def test_legacy_timeline_bookmark_preserves_filters(website):
+    client = website.test_client()
+    response = client.get('/timeline?collection=events')
+    assert response.status_code == 302
+    assert response.headers['Location'].endswith('/archive/timeline?collection=events')
