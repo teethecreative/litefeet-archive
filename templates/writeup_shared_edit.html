@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Edit shared write-up | The LiteFeet Vault{% endblock %}
+{% block content %}
+<section style="max-width:820px;margin:auto">
+<p><a href="{{ url_for('vault_shared_writeup',secret=secret) }}">Back to preview</a></p>
+<h1>Edit write-up</h1>
+<p>{{ role|title }} access</p>
+<form method="post" class="card" style="display:grid;gap:14px">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="revision" value="{{ revision }}">
+{% if role in ['admin','editor'] %}
+<label>Title<input name="title" required maxlength="250" value="{{ article.title }}"></label>
+<label>Subtitle<input name="subtitle" maxlength="1000" value="{{ article.subtitle }}"></label>
+{% else %}<h2>{{ article.title }}</h2>{% endif %}
+<label>Article body (HTML)<textarea name="body" rows="18" style="width:100%">{{ article.body }}</textarea></label>
+<div><button name="action" value="save">Save draft</button>
+{% if role == 'admin' %}<button name="action" value="publish" onclick="return confirm('Publish this write-up to the public site?')">Publish</button>{% endif %}</div>
+</form>
+</section>
+{% endblock %}
