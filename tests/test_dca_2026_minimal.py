@@ -109,3 +109,21 @@ def test_unstaged_writein_can_activate_in_popup_then_nominate(website, database)
     assert submission.get_json()["success"] is True
     after = client.get("/write-ins").get_data(as_text=True)
     assert "Workshop Host" in after
+
+
+def test_final_voting_closes_at_new_york_midnight():
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace
+    from dca_rebuild.final_voting import END, category_open
+    category = SimpleNamespace(paused=False, runoff_round=0, runoff_end=None)
+    assert END == datetime(2027, 1, 1, 5)
+    assert category_open(category, END - timedelta(seconds=1))
+    assert not category_open(category, END)
+
+
+def test_public_final_ballot_does_not_render_vote_totals():
+    from pathlib import Path
+    template = Path(__file__).resolve().parents[1] / 'dca_rebuild' / 'templates' / 'dca_final_voting.html'
+    source = template.read_text(encoding='utf-8')
+    assert 'p.total' not in source
+    assert 'ranking order only' in source
