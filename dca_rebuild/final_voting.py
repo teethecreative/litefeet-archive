@@ -183,6 +183,31 @@ def rows(db,e,t,admin=False):
             ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin else None,writein=p.id in writein_ids))
         result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,people=ranked))
     return result
+def open_due_runoffs(db,e,t):
+    """Open tied categories once regular voting or the previous runoff ends."""
+    if t<END or e.released or e.paused or not e.initialized:
+        return 0
+    totals=tally(db)
+    opened=0
+    for c in db.query(Category).order_by(Category.id):
+        if c.paused or (c.runoff_end and t<c.runoff_end):
+            continue
+        people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
+        pool=[p for p in people if p.runoff] if c.runoff_round else people
+        best=max((totals.get(p.id,0) for p in pool),default=-1)
+        tied=[p for p in pool if totals.get(p.id,0)==best]
+        if len(tied)<2:
+            continue
+        for p in people:
+            p.runoff=p in tied
+        c.runoff_round+=1
+        c.runoff_end=t+timedelta(hours=72)
+        db.add(Audit(action="auto_runoff",detail=f"Category {c.id}; round {c.runoff_round}; ends {c.runoff_end.isoformat()} UTC"))
+        opened+=1
+    if opened:
+        db.flush()
+    return opened
+
 def install_final_voting(app,ns):
     factory=ns["SessionLocal"]
     Base.metadata.create_all(bind=ns["engine"],tables=TABLES,checkfirst=True)
@@ -198,6 +223,7 @@ def install_final_voting(app,ns):
                 db.flush()
             if not e.released:
                 activate_pending_writeins(db)
+                open_due_runoffs(db,e,t)
         return e
     def csrf():
         return session.setdefault("dca_final_csrf",secrets.token_urlsafe(32))
