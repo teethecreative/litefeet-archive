@@ -180,7 +180,7 @@ def rows(db,e,t,admin=False):
         for i,p in enumerate(people,1):
             count=totals.get(p.id,0)
             if count!=last:rank=i;last=count
-            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin or e.released else None,writein=p.id in writein_ids))
+            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin else None,writein=p.id in writein_ids))
         result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,people=ranked))
     return result
 def install_final_voting(app,ns):
