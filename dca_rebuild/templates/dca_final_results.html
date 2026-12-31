@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dancer’s Choice Awards 2026 — Results | The LiteFeet Vault</title>
+{% if seo %}{% include "_seo_head.html" %}{% endif %}
+{% include "_vault_styles.html" %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-results-2026.css') }}">
+</head><body>{% include "_navigation.html" %}
+<main class="dca-results">
+<header class="dca-results-intro"><p class="dca-results-kicker">Dancer’s Choice Awards / 2026</p>
+<h1>{{ "The Culture Decided." if released else "2026 Results" }}</h1>
+{% if released %}<p>Official winners, selected by the LiteFeet community and reviewed by the Vault.</p>
+{% elif regular_open %}<p>Voting ends December 31 at 11:59 PM New York time. Results will be available after voting, any required runoffs and administrative review.</p>
+{% elif runoffs %}<p>Regular voting has ended. {{ runoffs }} tied {{ "category is" if runoffs==1 else "categories are" }} in a 72-hour runoff. Official winners will be announced after all runoffs and review.</p>
+{% else %}<p>Voting has ended. Official results are awaiting review. No winners have been announced yet.</p>{% endif %}
+<nav class="dca-results-links" aria-label="Award editions">
+{% if not released %}<a href="{{ url_for('dca_final_voting') }}">{{ "Vote in active runoffs" if runoffs else "View ballot" }}</a>{% endif %}
+<a href="/awards/dancers-choice/2023">2023 Archive</a>
+<a href="/awards/dancers-choice/nominations?view=results">Nomination archive</a>
+</nav></header>
+{% if released %}
+<section class="dca-results-grid" aria-label="2026 official category winners">
+{% for w in winners %}
+<article class="dca-result" id="category-{{ w.id }}">
+{% if w.certificate %}<img class="dca-winner-photo" src="{{ url_for('dca_certificate_image',category_id=w.id) }}" alt="{{ w.name }}" loading="lazy">{% endif %}
+<div class="dca-result-copy"><h2>{{ w.category }}</h2><p class="dca-winner-name">{{ w.name }}</p>{% if w.writein %}<span class="dca-results-muted">Write-in winner</span>{% endif %}
+<div class="dca-results-links">
+{% if w.profile %}<a href="{{ w.profile }}">View profile</a>{% endif %}
+{% if w.certificate %}<a href="{{ url_for('dca_certificate',category_id=w.id) }}">Digital certificate</a>{% else %}<span class="dca-results-muted">Certificate pending imagery</span>{% endif %}
+{% if w.profile %}<a href="{{ url_for('dca_certificate_request',category_id=w.id) }}">Winner: manage certificate</a>{% endif %}
+</div>{% set standing=final_standings.get(w.id) %}{% if standing and standing.people|length>1 %}<details><summary>{{ "Deciding runoff standings" if standing.runoff else "Final ballot standings" }}</summary><ul>{% for p in standing.people %}<li>{{ p.rank }}. {{ p.name }}{% if p.writein %} (Write-in){% endif %}</li>{% endfor %}</ul></details>{% endif %}</div></article>
+{% else %}<p>No awards were issued for this edition.</p>{% endfor %}
+</section>
+{% if no_winner %}<section class="dca-results-next"><h2>No award issued</h2><ul>{% for name in no_winner %}<li>{{ name }}</li>{% endfor %}</ul></section>{% endif %}
+<section class="dca-results-next"><h2>2027 Dancer’s Choice Awards</h2><p>The next cycle is planned for September–December 2027. Exact dates will be announced separately.</p><a href="/feedback/development">Share feedback with the Vault</a></section>
+{% endif %}
+</main>{% include "_footer.html" %}</body></html>

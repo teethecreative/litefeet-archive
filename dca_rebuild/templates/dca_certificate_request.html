@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Manage DCA certificate</title>{% include "_vault_styles.html" %}<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-results-2026.css') }}"></head>
+<body>{% include "_navigation.html" %}<main class="dca-results">
+<header class="dca-results-intro"><p class="dca-results-kicker">2026 Dancer’s Choice Awards</p><h1>Your certificate</h1><p>{{ winner.winner_name }} — {{ winner.category_name }}</p><a href="{{ url_for('dca_final_results') }}#category-{{ winner.category_id }}">Official award record</a></header>
+<h2>Winner imagery</h2><p>Digital certificates are issued after the Vault approves your image. Upload a photo you have permission to use.</p>
+<p>Status: {{ cert.image_status|capitalize if cert else "Not submitted" }}</p>
+{% if cert and cert.image_status in ("pending","approved") %}<p><a href="{{ url_for('dca_certificate_owner_preview',category_id=winner.category_id) }}">Preview certificate</a></p>{% endif %}
+{% if cert and cert.image_status=="approved" %}<a href="{{ url_for('dca_certificate',category_id=winner.category_id) }}">View digital certificate</a>
+{% else %}<form method="post" enctype="multipart/form-data" class="dca-certificate-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="image"><label for="image">Image (JPG, PNG, WebP; 5 MB maximum)</label><input id="image" type="file" name="image" accept="image/jpeg,image/png,image/webp" required><button type="submit">Submit for review</button></form>{% endif %}
+<section class="dca-results-next"><h2>Printed certificate</h2>
+{% if cert and cert.print_requested_at %}<p>{{ "Marked fulfilled" if cert.print_fulfilled_at else "Request received. The Vault will arrange fulfillment separately." }}</p>
+{% else %}<p>A printed copy is available on request; digital certificates are the default.</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="print"><button type="submit">Request a printed copy</button></form>{% endif %}</section></main>{% include "_footer.html" %}</body></html>

@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>DCA Certificates & Winner Outreach</title>{% include "_vault_styles.html" %}<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-results-2026.css') }}"></head>
+<body class="ledger-admin">{% include "_admin_navigation.html" %}<main class="dca-results">
+<header class="dca-results-intro"><p class="dca-results-kicker">Dancer’s Choice Awards / 2026 / Admin</p><h1>Certificates & winner outreach</h1><p>Manage approved award records, image review, printed requests and notification drafts. Nothing is emailed automatically.</p><a href="{{ url_for('admin_final_voting') }}">Final voting administration</a></header>
+{% macro hidden(row,action) %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="category_id" value="{{ row.winner.category_id }}"><input type="hidden" name="action" value="{{ action }}">{% endmacro %}
+{% for r in rows %}
+<section class="dca-results-next"><h2>{{ r.winner.category_name }} — {{ r.winner.winner_name }}</h2>
+<p>Imagery: <strong>{{ r.cert.image_status|capitalize if r.cert else "Missing" }}</strong> · Print: <strong>{{ 'Fulfilled' if r.cert and r.cert.print_fulfilled_at else 'Requested' if r.cert and r.cert.print_requested_at else 'Not requested' }}</strong></p>
+{% if r.cert and r.cert.image_status in ("pending","approved") %}<a href="{{ url_for('admin_dca_certificate_preview',category_id=r.winner.category_id) }}">Preview certificate</a>{% endif %}
+{% if not r.cert or r.cert.image_status!="approved" %}<form class="dca-certificate-form" method="post" enctype="multipart/form-data">{{ hidden(r,"image") }}<label>Winner image <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><button type="submit">Upload for review</button></form>{% endif %}
+{% if r.cert and r.cert.image_status=="pending" %}<div class="dca-results-links"><form method="post">{{ hidden(r,"approve") }}<button>Approve and issue certificate</button></form><form method="post">{{ hidden(r,"reject") }}<button>Reject image</button></form></div>{% endif %}
+{% if r.cert and r.cert.print_requested_at and not r.cert.print_fulfilled_at and r.cert.image_status=="approved" %}<form method="post">{{ hidden(r,"fulfilled") }}<button>Mark printed request fulfilled</button></form>{% elif not r.cert or not r.cert.print_requested_at %}<form method="post">{{ hidden(r,"print_request") }}<button>Record winner’s printed-copy request</button></form>{% endif %}
+<details><summary>Winner notification draft</summary><p>Recipient: {{ r.email or "No verified profile-owner contact — confirm recipient first." }}</p><p>Subject: {{ r.subject }}</p><textarea readonly rows="6" style="width:100%;max-width:600px">{{ r.body }}</textarea></details>
+</section>
+{% else %}<p>Official results have not been released. No certificates or winner notifications can be issued yet.</p>{% endfor %}
+</main></body></html>

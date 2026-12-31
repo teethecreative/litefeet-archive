@@ -195,9 +195,9 @@
     {% endif %}
 
     <article class="lfv-home-compact-card lfv-home-compact-card--dca" id="recognition" aria-labelledby="awards-title">
-      <div class="lfv-home-card-label"><span>DANCER’S CHOICE AWARDS</span><span>{{ '2026 RESULTS' if dca_final_released else '2026 VOTING' }}</span></div>
+      <div class="lfv-home-card-label"><span>DANCER’S CHOICE AWARDS</span><span>{{ '2026 RESULTS' if dca_final_released else '2026 RUNOFFS' if dca_final_runoffs else '2026 VOTING' if dca_final_open else '2026 REVIEW' }}</span></div>
       <h2 id="awards-title">Dancer’s Choice Awards 2026</h2>
-      <p>{% if dca_final_open %}<strong>Voting Now Open</strong> · December 1–31{% elif dca_final_released %}Official results are available.{% else %}Dancer’s Choice Awards · Final voting{% endif %}</p>
+      <p>{% if dca_final_open %}<strong>Voting Now Open</strong> · December 1–31{% elif dca_final_released %}Official results are available.{% elif dca_final_runoffs %}Regular voting is closed; tied categories are in runoffs.{% else %}{% if dca_final_paused %}Voting is temporarily paused.{% else %}Voting is closed; official results are under review.{% endif %}{% endif %}</p>
       {% if dca_final_leaders %}
       <ul class="lfv-home-winners-preview" aria-label="DCA category leaders">
         {% for leader in dca_final_leaders %}
@@ -208,7 +208,7 @@
         {% endfor %}
       </ul>
       {% endif %}
-      <a class="lfv-home-card-action" href="{{ url_for('dca_final_voting') }}">{{ 'View official results' if dca_final_released else 'Go to voting' }} <span aria-hidden="true">→</span></a>
+      <a class="lfv-home-card-action" href="{{ url_for('dca_final_results') if dca_final_released or not (dca_final_open or dca_final_runoffs) else url_for('dca_final_voting') }}">{{ 'View official results' if dca_final_released else 'Vote in runoffs' if dca_final_runoffs else 'Go to voting' if dca_final_open else 'Check results status' }} <span aria-hidden="true">→</span></a>
     </article>
 
     <article class="lfv-home-compact-card lfv-home-compact-card--founder" aria-labelledby="founder-heading">
@@ -278,6 +278,6 @@
 
 
     {% include "_footer.html" %}
-  <script defer src="{{ url_for('static', filename='js/litefeet-sitewide.js') }}"></script> <!-- LFV_SITEWIDE_V1 -->
+   <!-- LFV_SITEWIDE_V1 -->
 </body>
 </html>

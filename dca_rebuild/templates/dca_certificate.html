@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ winner.winner_name }} — DCA 2026 Certificate</title>
+{% if preview %}<meta name="robots" content="noindex,nofollow">{% endif %}
+{% include "_vault_styles.html" %}<link rel="stylesheet" href="{{ url_for('static',filename='css/dca-results-2026.css') }}">
+</head><body class="dca-certificate-body"><div class="dca-certificate-nav">{% include "_navigation.html" %}</div><main class="dca-certificate-shell">
+<div class="dca-certificate-controls"><a href="{{ url_for('dca_final_results') }}#category-{{ winner.category_id }}">Back to official results</a>
+{% if preview %}<strong>Private preview — not an issued certificate</strong>{% else %}<button type="button" onclick="window.print()">Print / Save as PDF</button>{% endif %}</div>
+<article class="dca-certificate-page">
+<p class="dca-results-kicker">The LiteFeet Vault</p>
+<p>DANCER’S CHOICE AWARDS · 2026</p>
+<img src="{{ image_url }}" alt="Approved winner imagery{% if preview %} (preview){% endif %}">
+<p>{{ 'Certificate preview' if preview else 'Certificate of Recognition' }}</p>
+<h1>{{ winner.winner_name }}</h1>
+<h2>{{ winner.category_name }}</h2>
+<p>{{ 'Official award · 2026' if not preview else 'Unpublished certificate design' }}</p>
+</article></main></body></html>

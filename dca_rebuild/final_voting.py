@@ -69,6 +69,17 @@ class Audit(Base):
     action=Column(String(50),nullable=False)
     detail=Column(Text,nullable=False)
     created_at=Column(DateTime,default=now,nullable=False)
+class OfficialWinner(Base):
+    """Immutable official result, written only by the explicit admin release."""
+    __tablename__="dca_final_official_winner_2026"
+    category_id=Column(Integer,primary_key=True)
+    candidate_id=Column(Integer,nullable=False)
+    category_name=Column(String(250),nullable=False)
+    winner_name=Column(String(250),nullable=False)
+    position=Column(Integer,nullable=False)
+    writein=Column(Boolean,nullable=False)
+    released_at=Column(DateTime,nullable=False)
+
 class WriteIn(Base):
     __tablename__="dca_final_writein_2026"
     candidate_id=Column(Integer,primary_key=True)
@@ -83,7 +94,7 @@ class CandidateMerge(Base):
     reason=Column(Text,nullable=False)
     created_at=Column(DateTime,default=now,nullable=False)
 
-TABLES=[x.__table__ for x in (Election,Category,Candidate,Gate,Ballot,Vote,Audit,WriteIn,CandidateMerge)]
+TABLES=[x.__table__ for x in (Election,Category,Candidate,Gate,Ballot,Vote,Audit,WriteIn,CandidateMerge,OfficialWinner)]
 
 def normalize_writein(value):
     return " ".join(unicodedata.normalize("NFKC",value).split()).casefold()
@@ -151,8 +162,10 @@ def initialize(db,e):
     e.initialized=True
     db.add(Audit(action="initialize",detail="Official top 25; pending and approved nominees; fifth-place ties included."))
     db.flush()
-def tally(db,cutoff=None):
+def tally(db,cutoff=None,category_id=None,round_number=None):
     q=db.query(Vote.candidate_id,func.count(Vote.id)).join(Ballot,Ballot.id==Vote.ballot_id)
+    if category_id is not None:q=q.filter(Vote.category_id==category_id)
+    if round_number is not None:q=q.filter(Vote.round==round_number)
     if cutoff is None:q=q.filter(Vote.invalidated_at.is_(None))
     else:q=q.filter(Ballot.submitted_at<cutoff,(Vote.invalidated_at.is_(None)) | (Vote.invalidated_at>=cutoff))
     totals=dict(q.group_by(Vote.candidate_id).all())
@@ -169,26 +182,92 @@ def next_midnight(t):
 def category_open(c,t):
     return not c.paused and (START<=t<END if c.runoff_round==0 else c.runoff_end is not None and t<c.runoff_end)
 def rows(db,e,t,admin=False):
-    totals=tally(db,None if admin or e.released else midnight(t))
+    cutoff=None if admin or e.released else midnight(t)
+    regular_totals=tally(db,cutoff,round_number=0)
     result=[]
     for c in db.query(Category).order_by(Category.position,Category.id):
+        totals=tally(db,cutoff,category_id=c.id,round_number=c.runoff_round) if c.runoff_round else regular_totals
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
         writein_ids={row[0] for row in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
-        if c.runoff_round and not e.released:people=[p for p in people if p.runoff]
-        people.sort(key=lambda p:(-totals.get(p.id,0),p.position))
+        if c.runoff_round:people=[p for p in people if p.runoff]
+        people.sort(key=lambda p:(not p.runoff if c.runoff_round else False,-totals.get(p.id,0),p.position))
         ranked=[];last=None;rank=0
         for i,p in enumerate(people,1):
             count=totals.get(p.id,0)
-            if count!=last:rank=i;last=count
-            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin or e.released else None,writein=p.id in writein_ids))
-        result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,people=ranked))
+            rank_key=(p.runoff if c.runoff_round else True,count)
+            if rank_key!=last:rank=i;last=rank_key
+            ranked.append(dict(id=p.id,name=p.name,reason=p.reason,rank=rank,total=count if admin else None,writein=p.id in writein_ids))
+        result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,end_label=c.runoff_end.replace(tzinfo=timezone.utc).astimezone(NY).strftime("%b %d, %I:%M %p ET") if c.runoff_end else None,people=ranked,position=c.position))
     return result
+def open_due_runoffs(db,e,t):
+    """Open tied categories once regular voting or the previous runoff ends."""
+    if t<END or e.released or e.paused or not e.initialized:
+        return 0
+    opened=0
+    for c in db.query(Category).order_by(Category.id):
+        if c.paused or (c.runoff_end and t<c.runoff_end):
+            continue
+        people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
+        pool=[p for p in people if p.runoff] if c.runoff_round else people
+        totals=tally(db,category_id=c.id,round_number=c.runoff_round)
+        best=max((totals.get(p.id,0) for p in pool),default=-1)
+        tied=[p for p in pool if totals.get(p.id,0)==best]
+        if len(tied)<2:
+            continue
+        for p in people:
+            p.runoff=p in tied
+        c.runoff_round+=1
+        c.runoff_end=t+timedelta(hours=72)
+        db.add(Audit(action="auto_runoff",detail=f"Category {c.id}; round {c.runoff_round}; ends {c.runoff_end.isoformat()} UTC"))
+        opened+=1
+    if opened:
+        db.flush()
+    return opened
+
+def release_blockers(db,e,t):
+    blockers=[]
+    if not e.initialized or not db.query(Category).count():
+        blockers.append("The election has not been initialized.")
+    if t<END:
+        blockers.append("Regular voting has not closed.")
+    if e.paused:
+        blockers.append("The election is paused.")
+    for c in rows(db,e,t,admin=True):
+        if c["paused"] or c["open"] or (c["end"] and t<c["end"]):
+            blockers.append(f'{c["name"]}: voting or runoff is not complete.')
+        elif len([p for p in c["people"] if p["rank"]==1])>1:
+            blockers.append(f'{c["name"]}: unresolved first-place tie.')
+        elif c["runoff"] and not c["people"]:
+            blockers.append(f'{c["name"]}: no eligible runoff finalist; review required.')
+    return blockers
+
+def publish_results(db,e,t):
+    """Freeze the winner records and release atomically; never publish mid-vote."""
+    if e.released or release_blockers(db,e,t):
+        abort(409,"Results are not ready for release.")
+    for c in rows(db,e,t,admin=True):
+        for p in c["people"]:
+            if p["rank"]==1 and p["total"]>0:
+                db.add(OfficialWinner(category_id=c["id"],candidate_id=p["id"],
+                    category_name=c["name"],winner_name=p["name"],
+                    position=c["position"],writein=p["writein"],released_at=t))
+    e.released=True
+    db.flush()
+
+def official_winners(db):
+    e=db.get(Election,1)
+    if not e or not e.released:
+        return []
+    return db.query(OfficialWinner).order_by(OfficialWinner.position,OfficialWinner.category_id).all()
+
 def install_final_voting(app,ns):
     factory=ns["SessionLocal"]
     Base.metadata.create_all(bind=ns["engine"],tables=TABLES,checkfirst=True)
+    from dca_rebuild.dca_certificates import install_certificates
+    install_certificates(app,ns)
     def prepare(db,t):
         e=election(db,True)
-        if START<=t:
+        if START<=t and not e.released:
             initialize(db,e)
             p=db.get(Candidate,123)
             if p and p.category_id==68 and normalize_writein(p.name)=="tie" and not p.disqualified_at:
@@ -198,6 +277,7 @@ def install_final_voting(app,ns):
                 db.flush()
             if not e.released:
                 activate_pending_writeins(db)
+                open_due_runoffs(db,e,t)
         return e
     def csrf():
         return session.setdefault("dca_final_csrf",secrets.token_urlsafe(32))
@@ -205,6 +285,24 @@ def install_final_voting(app,ns):
         if not secrets.compare_digest(request.form.get("csrf_token",""),csrf()):abort(400)
     def identity():
         return verified_nominator_hash() if verification_enabled() else None
+    @app.get("/awards/dancers-choice/2026/results")
+    def dca_final_results():
+        t=now()
+        with factory.begin() as db:
+            e=prepare(db,t)
+            from dca_rebuild.dca_certificates import public_result_rows
+            winners=public_result_rows(db,factory)
+            categories=rows(db,e,t) if e.released else []
+            winner_ids={w["id"] for w in winners}
+            final_standings={c["id"]:{"people":c["people"],"runoff":c["runoff"]} for c in categories}
+            no_winner=[c["name"] for c in categories if c["id"] not in winner_ids]
+            runoffs=sum(1 for c in rows(db,e,t) if c["runoff"] and c["open"]) if not e.released and not e.paused else 0
+            response=app.make_response(render_template("dca_final_results.html",released=e.released,
+                                   winners=winners,no_winner=no_winner,final_standings=final_standings,year=2026,regular_open=t<END,
+                                   runoffs=runoffs))
+            response.headers["Cache-Control"]="private, no-store"
+            return response
+
     @app.route("/awards/dancers-choice/2026/voting",methods=["GET","POST"])
     def dca_final_voting():
         try:
@@ -225,6 +323,8 @@ def install_final_voting(app,ns):
         with factory.begin() as db:
             e=prepare(db,t)
             t=now()
+            if e.released and request.method=="GET":
+                return redirect(url_for("dca_final_results"),code=302)
             gate=db.get(Gate,who) if who else None
             remaining=max(0,ceil((gate.next_at-t).total_seconds())) if gate else 0
             if request.method=="POST":
@@ -282,7 +382,8 @@ def install_final_voting(app,ns):
                     names=[p["name"] for p in c["people"] if p["rank"]==1]
                     if names:leaders.append(dict(category=c["name"],name=", ".join(names)))
             random.shuffle(leaders)
-            return dict(dca_final_home=True,dca_final_open=t<END and not e.paused and e.initialized,dca_final_leaders=leaders[:3],dca_final_released=e.released)
+            runoffs=not e.paused and not e.released and any(c["runoff"] and c["open"] for c in rows(db,e,t))
+            return dict(dca_final_home=True,dca_final_open=t<END and not e.paused and e.initialized,dca_final_leaders=leaders[:3],dca_final_released=e.released,dca_final_runoffs=runoffs,dca_final_paused=e.paused)
     @app.route("/admin/dca/final-voting",methods=["GET","POST"])
     @ns["admin_login_required"]
     def admin_final_voting():
@@ -309,7 +410,8 @@ def install_final_voting(app,ns):
                         or source.category_id!=target.category_id or not source.active or not target.active
                         or source.disqualified_at or target.disqualified_at
                         or db.get(CandidateMerge,source.id) or db.get(CandidateMerge,target.id)
-                        or db.query(CandidateMerge).filter_by(target_id=source.id).first()):
+                        or db.query(CandidateMerge).filter_by(target_id=source.id).first()
+                        or (db.get(Category,source.category_id).runoff_round and source.runoff!=target.runoff)):
                         abort(400)
                     db.add(CandidateMerge(source_id=source.id,target_id=target.id,reason=reason))
                     source.active=False
@@ -319,7 +421,7 @@ def install_final_voting(app,ns):
                     p=db.get(Candidate,request.form.get("id",type=int));reason=request.form.get("reason","").strip()
                     if not p or not p.active or p.disqualified_at or not reason:abort(400)
                     p.disqualified_at=t;p.active=False
-                    if not db.get(WriteIn,p.id):
+                    if t<END and not db.get(WriteIn,p.id):
                         reserve=db.query(Candidate).filter_by(category_id=p.category_id,active=False).filter(Candidate.id>0,Candidate.disqualified_at.is_(None),~Candidate.id.in_(db.query(WriteIn.candidate_id))).order_by(Candidate.position).first()
                         if reserve:reserve.active=True
                     detail=f"{p.id}: {reason}"
@@ -327,7 +429,7 @@ def install_final_voting(app,ns):
                     if t<END:abort(409)
                     c=db.get(Category,request.form.get("id",type=int))
                     if not c or (c.runoff_end and t<c.runoff_end):abort(409)
-                    totals=tally(db);ps=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
+                    totals=tally(db,category_id=c.id,round_number=c.runoff_round);ps=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
                     pool=[p for p in ps if p.runoff] if c.runoff_round else ps
                     best=max((totals.get(p.id,0) for p in pool),default=-1)
                     tied=[p for p in pool if totals.get(p.id,0)==best]
@@ -335,10 +437,8 @@ def install_final_voting(app,ns):
                     for p in ps:p.runoff=p in tied
                     c.runoff_round+=1;c.runoff_end=t+timedelta(hours=72);detail=str(c.id)
                 elif action=="release":
-                    if t<END:abort(409)
-                    for c in rows(db,e,t,admin=True):
-                        if c["open"] or len([p for p in c["people"] if p["rank"]==1])>1:abort(409,"Resolve all first-place ties and runoffs first.")
-                    e.released=True
+                    if request.form.get("confirm_release")!="yes":abort(400,"Review and confirm the official results.")
+                    publish_results(db,e,t)
                 else:abort(400)
                 db.add(Audit(action=action,detail=detail));return redirect(url_for("admin_final_voting"),code=303)
             if request.args.get("export")=="1":
@@ -359,5 +459,14 @@ def install_final_voting(app,ns):
                 today=db.query(Ballot).filter(Ballot.submitted_at >= midnight(t)).count(),
                 invalidated=db.query(Vote).filter(Vote.invalidated_at.isnot(None)).count(),
             )
-            category_counts = dict(db.query(Vote.category_id, func.count(Vote.id)).filter(Vote.invalidated_at.is_(None)).group_by(Vote.category_id).all())
-            return render_template("dca_final_admin.html",summary=summary,category_counts=category_counts,categories=rows(db,e,t,admin=True),records=records,names=names,contacts=contacts,election=e,csrf_token=csrf())
+            activity={}
+            for v,b in records:
+                item=activity.setdefault(b.voter,dict(voter=contacts.get(b.voter,b.voter),latest=b.submitted_at,ballots=set(),votes=[]))
+                item["latest"]=max(item["latest"],b.submitted_at)
+                item["ballots"].add(b.id)
+                item["votes"].append((v,b))
+            audit=db.query(Audit).order_by(Audit.id.desc()).limit(100).all()
+            categories=rows(db,e,t,admin=True)
+            category_counts={c["id"]:sum(p["total"] for p in c["people"]) for c in categories}
+            return render_template("dca_final_admin.html",summary=summary,category_counts=category_counts,categories=categories,activity=activity.values(),audit=audit,names=names,contacts=contacts,election=e,csrf_token=csrf(),release_blockers=release_blockers(db,e,t) if not e.released else [])
+
