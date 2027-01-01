@@ -208,18 +208,27 @@ def open_due_runoffs(db,e,t):
         if c.paused:
             continue
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
-        # Apply the write-in contest policy once per category, including categories
-        # whose earlier runoff has already started. Preserve earlier ballots.
+        # Apply the owner-approved closeout rules once per category.
+        # Earlier rounds and their ballots remain available for audit.
+        special=normalize_writein(c.name) in {
+            "best event of the year", "best out of ny dancer"
+        }
         writein_ids={r[0] for r in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
-        if writein_ids and not db.query(Audit.id).filter_by(
+        if (special or writein_ids) and not db.query(Audit.id).filter_by(
             action="writein_runoff_policy",detail=str(c.id)
         ).first():
-            regular_totals=tally(db,category_id=c.id,round_number=0)
-            writeins=[p for p in people if p.id in writein_ids and regular_totals.get(p.id,0)>0]
-            regular=[p for p in people if p.id not in writein_ids]
-            if writeins and regular:
-                leading=max(regular_totals.get(p.id,0) for p in regular)
-                finalists=writeins+[p for p in regular if regular_totals.get(p.id,0)==leading]
+            finalists=[]
+            if special:
+                finalists=people
+            else:
+                regular_totals=tally(db,category_id=c.id,round_number=0)
+                ranked=sorted(people,key=lambda p:-regular_totals.get(p.id,0))
+                # A write-in must be the sole first-place finisher.
+                if (len(ranked)>=2 and ranked[0].id in writein_ids
+                    and regular_totals.get(ranked[0].id,0)>regular_totals.get(ranked[1].id,0)):
+                    second=regular_totals.get(ranked[1].id,0)
+                    finalists=[ranked[0]]+[p for p in ranked[1:] if regular_totals.get(p.id,0)==second]
+            if len(finalists)>=2:
                 wanted={p.id for p in finalists}
                 current={p.id for p in people if p.runoff}
                 db.add(Audit(action="writein_runoff_policy",detail=str(c.id)))
