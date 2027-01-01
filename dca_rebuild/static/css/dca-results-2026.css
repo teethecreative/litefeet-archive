@@ -1,0 +1,26 @@
+.dca-results{max-width:1150px;margin:0 auto;padding:48px 24px 80px;color:var(--text,#e9e9e9)}
+.dca-results-intro{border-bottom:1px solid var(--border,#888);padding-bottom:26px;margin-bottom:24px}
+.dca-results-kicker{font-size:.78rem;letter-spacing:.08em;font-weight:700;text-transform:uppercase;color:var(--muted,inherit)}
+.dca-results h1{font-size:clamp(2.2rem,5vw,4.5rem);line-height:1.02;letter-spacing:-.04em;margin:10px 0}
+.dca-results h2{font-size:1.08rem;margin:0 0 8px;line-height:1.35}
+.dca-results-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.dca-result{min-width:0;border:1px solid var(--border,#888);border-radius:10px;overflow:hidden;background:var(--surface,transparent)}
+.dca-result-copy{padding:20px}
+.dca-winner-photo{width:100%;height:200px;display:block;object-fit:cover}
+.dca-winner-name{font-size:clamp(1.4rem,2.8vw,2.2rem);font-weight:750;line-height:1.1;margin:12px 0;overflow-wrap:anywhere}
+.dca-results-muted{font-size:.82rem;color:var(--muted,inherit)}
+.dca-results-links{display:flex;align-items:baseline;gap:9px 18px;flex-wrap:wrap;margin-top:16px;font-size:.88rem}
+.dca-results-links a,.dca-results-next a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.dca-results-next{margin-top:32px;border-top:1px solid var(--border,#888);padding-top:24px}
+.dca-certificate-shell{max-width:950px;margin:25px auto;padding:20px;color:#141414}
+.dca-certificate-controls{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:15px;color:var(--text,#141414)}
+.dca-certificate-page{background:#fff;color:#141414;min-height:560px;border:2px solid #141414;padding:30px;display:grid;align-content:center;gap:20px;text-align:center}
+.dca-certificate-page img{width:min(220px,90%);height:180px;object-fit:contain;margin:auto}
+.dca-certificate-page h1{font-size:clamp(2rem,5vw,3.7rem);line-height:1;margin:0;overflow-wrap:anywhere}
+.dca-certificate-page h2{font-size:clamp(1.2rem,3vw,1.8rem);margin:0;overflow-wrap:anywhere}
+.dca-certificate-page p{margin:0}
+.dca-certificate-form{margin:18px 0;display:grid;gap:10px;justify-items:start}
+.dca-certificate-form input{max-width:100%}
+@media(max-width:760px){.dca-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dca-results{padding:24px 16px 50px}}
+@media(max-width:460px){.dca-results-grid{grid-template-columns:1fr}.dca-certificate-page{padding:15px}}
+@media print{body.dca-certificate-body{background:white!important}.dca-certificate-controls,.dca-certificate-nav,.dca-certificate-body .lfv-sidebar,.dca-certificate-body .lfv-site-chrome,#vault-account-dialog,#lfv-menu-panel{display:none!important}.dca-certificate-shell{margin:0;padding:0;max-width:none}.dca-certificate-page{break-inside:avoid;min-height:0;height:7in;padding:.25in}@page{size:letter landscape;margin:.5in}}

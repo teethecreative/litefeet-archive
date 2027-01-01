@@ -163,7 +163,7 @@ def matchup_participants(value):
 
 
 class PublicProfileIndex:
-    def __init__(self, records, archive_categories, current_categories, lfa_winners):
+    def __init__(self, records, archive_categories, current_categories, lfa_winners, dca_winners=()):
         self._profiles = {}
         self._names = {}
         self._archive = {}
@@ -245,6 +245,24 @@ class PublicProfileIndex:
                       else "/awards/litefeet-awards"),
             ))
 
+        # Keep existing profile slug priority when an official write-in winner
+        # introduces a previously unseen identity.
+        existing_profile_keys=set(self._profiles)
+        # Results are populated only from the immutable, officially released
+        # 2026 DCA records; nomination support and private standings are not wins.
+        for winner in dca_winners:
+            if not is_person_or_team_category(winner["category"]):
+                continue
+            entry = self._get_or_create(winner["name"])
+            if entry is None:
+                continue  # Do not guess between ambiguous archive identities.
+            self._mark_category_role(entry, winner["category"])
+            self._append_once(entry["wins"], dict(
+                program="Dancer's Choice Awards", year=2026,
+                category=winner["category"],
+                href="/awards/dancers-choice/2026/results#category-" + str(winner["id"]),
+            ))
+
         # Editorially confirmed Team Demon identities and documented roster.
         # Keep exact-name links; never infer membership from award nominations.
         demon = self.by_name("Team Demon")
@@ -276,7 +294,7 @@ class PublicProfileIndex:
         # Give dynamic (award/nomination-only) names stable, collision-safe
         # routes, without stealing URLs from published people records.
         reserved = {person_slug(record) for record in published_people}
-        for key, entry in sorted(self._profiles.items()):
+        for key, entry in sorted(self._profiles.items(), key=lambda item:(item[0] not in existing_profile_keys,item[0])):
             record = entry["archive_record"]
             if record:
                 entry["href"] = person_href(record, published_people)
@@ -510,6 +528,9 @@ def profile_index(session_factory):
             winners = (db.query(LFARecord)
                        .filter_by(record_type="award_winner")
                        .order_by(LFARecord.year.desc(), LFARecord.id).all())
+            from dca_rebuild.final_voting import official_winners
+            dca_winners = [dict(id=w.category_id, name=w.winner_name, category=w.category_name)
+                           for w in official_winners(db)]
             # Materialize before closing the session; these are ordinary columns.
             winner_rows = [
                 type("Winner", (), {
@@ -518,5 +539,5 @@ def profile_index(session_factory):
                 }) for item in winners
             ]
         g._vault_profile_index = PublicProfileIndex(
-            all_records(), load_archive_2023(), public_categories(), winner_rows)
+            all_records(), load_archive_2023(), public_categories(), winner_rows, dca_winners)
     return g._vault_profile_index
