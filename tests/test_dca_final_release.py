@@ -242,3 +242,20 @@ def test_winning_writein_runs_against_runner_up_preserving_prior_ballots(setup):
         assert c.runoff_round==2 and c.runoff_end==clock[0]+timedelta(hours=72)
         assert db.query(fv.Vote).filter_by(round=1).count()==1
         assert {p.id for p in db.query(fv.Candidate).filter_by(runoff=True)}=={-1,1,2}
+
+
+def test_most_improved_expands_existing_runoff_to_all_finalists(setup):
+    app,factory,clock=setup
+    with factory.begin() as db:
+        c=db.get(fv.Category,1);c.name="Most Improved Dancer"
+        c.runoff_round=1;c.runoff_end=fv.END+timedelta(hours=72)
+        db.get(fv.Candidate,1).runoff=True
+        db.add(fv.Audit(action="writein_runoff_policy",detail="1"))
+        add_vote(db,1,round=1,at=fv.END+timedelta(minutes=1))
+    clock[0]=fv.END+timedelta(hours=2)
+    client=app.test_client();client.get(RESULTS);client.get(RESULTS)
+    with factory() as db:
+        c=db.get(fv.Category,1)
+        assert c.runoff_round==2 and c.runoff_end==clock[0]+timedelta(hours=72)
+        assert {p.id for p in db.query(fv.Candidate).filter_by(runoff=True)}=={1,2}
+        assert db.query(fv.Vote).filter_by(round=1).count()==1
