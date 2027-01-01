@@ -12,8 +12,13 @@ review the election. Results are not published automatically.
   or historical archive table is dropped or rewritten.
 
 ## After regular voting
-- First request to the ballot, home or results/admin page checks for ties and
-  begins a 72-hour runoff for affected categories. Repeated ties open another
+- First request to the ballot, home or results/admin page checks runoff rules.
+  Best Event of the Year and Best Out of NY Dancer include all eligible
+  finalists (four in each category). In other categories, a sole first-place
+  write-in runs against the runner-up, including any tied runners-up.
+  First-place ties continue to trigger a runoff. If an earlier runoff has a
+  different finalist list, a fresh 72-hour round opens and prior ballots remain
+  in the audit record. Repeated ties open another
   round. No winner is released while an open runoff, unresolved tie, or pause
   remains. Activation is request-driven, not a separately scheduled job.
 - Review category totals, disqualifications, merges, and audit history. Private

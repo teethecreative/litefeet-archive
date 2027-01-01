@@ -200,14 +200,48 @@ def rows(db,e,t,admin=False):
         result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,end_label=c.runoff_end.replace(tzinfo=timezone.utc).astimezone(NY).strftime("%b %d, %I:%M %p ET") if c.runoff_end else None,people=ranked,position=c.position))
     return result
 def open_due_runoffs(db,e,t):
-    """Open tied categories once regular voting or the previous runoff ends."""
+    """Open write-in contests and tied categories after voting closes."""
     if t<END or e.released or e.paused or not e.initialized:
         return 0
     opened=0
     for c in db.query(Category).order_by(Category.id):
-        if c.paused or (c.runoff_end and t<c.runoff_end):
+        if c.paused:
             continue
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
+        # Apply the owner-approved closeout rules once per category.
+        # Earlier rounds and their ballots remain available for audit.
+        special=normalize_writein(c.name) in {
+            "best event of the year", "best out of ny dancer"
+        }
+        writein_ids={r[0] for r in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
+        if (special or writein_ids) and not db.query(Audit.id).filter_by(
+            action="writein_runoff_policy",detail=str(c.id)
+        ).first():
+            finalists=[]
+            if special:
+                finalists=people
+            else:
+                regular_totals=tally(db,category_id=c.id,round_number=0)
+                ranked=sorted(people,key=lambda p:-regular_totals.get(p.id,0))
+                # A write-in must be the sole first-place finisher.
+                if (len(ranked)>=2 and ranked[0].id in writein_ids
+                    and regular_totals.get(ranked[0].id,0)>regular_totals.get(ranked[1].id,0)):
+                    second=regular_totals.get(ranked[1].id,0)
+                    finalists=[ranked[0]]+[p for p in ranked[1:] if regular_totals.get(p.id,0)==second]
+            if len(finalists)>=2:
+                wanted={p.id for p in finalists}
+                current={p.id for p in people if p.runoff}
+                db.add(Audit(action="writein_runoff_policy",detail=str(c.id)))
+                if not c.runoff_round or current!=wanted:
+                    for p in people:
+                        p.runoff=p.id in wanted
+                    c.runoff_round+=1
+                    c.runoff_end=t+timedelta(hours=72)
+                    db.add(Audit(action="writein_runoff_opened",detail=f"Category {c.id}; round {c.runoff_round}; prior ballots preserved; ends {c.runoff_end.isoformat()} UTC"))
+                    opened+=1
+                    continue
+        if c.runoff_end and t<c.runoff_end:
+            continue
         pool=[p for p in people if p.runoff] if c.runoff_round else people
         totals=tally(db,category_id=c.id,round_number=c.runoff_round)
         best=max((totals.get(p.id,0) for p in pool),default=-1)
