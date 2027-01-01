@@ -13,7 +13,11 @@ review the election. Results are not published automatically.
 
 ## After regular voting
 - First request to the ballot, home or results/admin page checks for ties and
-  begins a 72-hour runoff for affected categories. Repeated ties open another
+  begins a 72-hour runoff for affected categories. Categories with eligible
+  write-in votes also enter a 72-hour runoff with all eligible write-ins and
+  the highest-voted regular nominee(s), including tied regular leaders. If an
+  earlier runoff has a different finalist list, a fresh 72-hour round opens
+  and earlier ballots remain in the audit record. Repeated ties open another
   round. No winner is released while an open runoff, unresolved tie, or pause
   remains. Activation is request-driven, not a separately scheduled job.
 - Review category totals, disqualifications, merges, and audit history. Private
