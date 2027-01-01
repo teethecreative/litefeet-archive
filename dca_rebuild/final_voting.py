@@ -211,11 +211,12 @@ def open_due_runoffs(db,e,t):
         # Apply the owner-approved closeout rules once per category.
         # Earlier rounds and their ballots remain available for audit.
         special=normalize_writein(c.name) in {
-            "best event of the year", "best out of ny dancer"
+            "best event of the year", "best out of ny dancer", "most improved dancer"
         }
         writein_ids={r[0] for r in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
+        policy_action="all_finalists_runoff" if special else "writein_runoff_policy"
         if (special or writein_ids) and not db.query(Audit.id).filter_by(
-            action="writein_runoff_policy",detail=str(c.id)
+            action=policy_action,detail=str(c.id)
         ).first():
             finalists=[]
             if special:
@@ -231,7 +232,7 @@ def open_due_runoffs(db,e,t):
             if len(finalists)>=2:
                 wanted={p.id for p in finalists}
                 current={p.id for p in people if p.runoff}
-                db.add(Audit(action="writein_runoff_policy",detail=str(c.id)))
+                db.add(Audit(action=policy_action,detail=str(c.id)))
                 if not c.runoff_round or current!=wanted:
                     for p in people:
                         p.runoff=p.id in wanted
