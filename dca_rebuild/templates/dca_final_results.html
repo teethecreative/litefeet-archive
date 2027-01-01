@@ -11,7 +11,7 @@
 <h1>{{ "The Culture Decided." if released else "2026 Results" }}</h1>
 {% if released %}<p>Official winners, selected by the LiteFeet community and reviewed by the Vault.</p>
 {% elif regular_open %}<p>Voting ends December 31 at 11:59 PM New York time. Results will be available after voting, any required runoffs and administrative review.</p>
-{% elif runoffs %}<p>Regular voting has ended. {{ runoffs }} tied {{ "category is" if runoffs==1 else "categories are" }} in a 72-hour runoff. Official winners will be announced after all runoffs and review.</p>
+{% elif runoffs %}<p>Regular voting has ended. {{ runoffs }} {{ "category is" if runoffs==1 else "categories are" }} in {{ "a 72-hour runoff" if runoffs==1 else "72-hour runoffs" }}. Official winners will be announced after all runoffs and review.</p>
 {% else %}<p>Voting has ended. Official results are awaiting review. No winners have been announced yet.</p>{% endif %}
 <nav class="dca-results-links" aria-label="Award editions">
 {% if not released %}<a href="{{ url_for('dca_final_voting') }}">{{ "Vote in active runoffs" if runoffs else "View ballot" }}</a>{% endif %}
