@@ -194,3 +194,55 @@ def test_profile_recognition_only_from_official_winner():
     win=index.by_name("First")["wins"][0]
     assert win["year"]==2026 and win["href"].endswith("/results#category-1")
     assert index.by_name("First")["name"]=="First"
+
+
+def test_writeins_contest_leading_regular_nominees(setup):
+    app,factory,clock=setup
+    with factory.begin() as db:
+        db.add_all([
+            fv.Candidate(id=-1,category_id=1,name="Write One",active=True,nomination_count=0,position=10),
+            fv.Candidate(id=-2,category_id=1,name="Write Two",active=True,nomination_count=0,position=11),
+        ])
+        db.add_all([fv.WriteIn(candidate_id=-1,category_id=1,normalized_name="write one"),
+                    fv.WriteIn(candidate_id=-2,category_id=1,normalized_name="write two")])
+        add_vote(db,-1);add_vote(db,-2)
+        add_vote(db,1);add_vote(db,1);add_vote(db,2)
+    clock[0]=fv.END
+    client=app.test_client()
+    assert client.get(RESULTS).status_code==200
+    with factory() as db:
+        c=db.get(fv.Category,1)
+        assert c.runoff_round==1 and c.runoff_end==fv.END+timedelta(hours=72)
+        assert {p.id for p in db.query(fv.Candidate).filter_by(runoff=True)}=={1,-1,-2}
+    client.get(RESULTS)
+    with factory() as db:assert db.get(fv.Category,1).runoff_round==1
+
+
+def test_writein_policy_preserves_existing_runoff_ballots(setup):
+    app,factory,clock=setup
+    with factory.begin() as db:
+        db.add(fv.Candidate(id=-1,category_id=1,name="Write One",active=True,nomination_count=0,position=10))
+        db.add(fv.WriteIn(candidate_id=-1,category_id=1,normalized_name="write one"))
+        add_vote(db,-1)
+        c=db.get(fv.Category,1);c.runoff_round=1;c.runoff_end=fv.END+timedelta(hours=72)
+        db.get(fv.Candidate,1).runoff=True
+        add_vote(db,1,round=1,at=fv.END+timedelta(minutes=1))
+    clock[0]=fv.END+timedelta(hours=2)
+    app.test_client().get(RESULTS)
+    with factory() as db:
+        c=db.get(fv.Category,1)
+        assert c.runoff_round==2 and c.runoff_end==clock[0]+timedelta(hours=72)
+        assert db.query(fv.Vote).filter_by(round=1).count()==1
+        assert {p.id for p in db.query(fv.Candidate).filter_by(runoff=True)}=={1,-1}
+
+
+def test_writein_policy_includes_tied_regular_leaders(setup):
+    app,factory,clock=setup
+    with factory.begin() as db:
+        db.add(fv.Candidate(id=-1,category_id=1,name="Write One",active=True,nomination_count=0,position=10))
+        db.add(fv.WriteIn(candidate_id=-1,category_id=1,normalized_name="write one"))
+        add_vote(db,2);add_vote(db,-1)
+    clock[0]=fv.END
+    app.test_client().get(RESULTS)
+    with factory() as db:
+        assert {p.id for p in db.query(fv.Candidate).filter_by(runoff=True)}=={1,2,-1}
