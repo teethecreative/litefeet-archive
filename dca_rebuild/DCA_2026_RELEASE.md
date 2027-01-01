@@ -13,8 +13,8 @@ review the election. Results are not published automatically.
 
 ## After regular voting
 - First request to the ballot, home or results/admin page checks runoff rules.
-  Best Event of the Year and Best Out of NY Dancer include all eligible
-  finalists (four in each category). In other categories, a sole first-place
+  Best Event of the Year, Best Out of NY Dancer, and Most Improved Dancer
+  include all eligible finalists. In other categories, a sole first-place
   write-in runs against the runner-up, including any tied runners-up.
   First-place ties continue to trigger a runoff. If an earlier runoff has a
   different finalist list, a fresh 72-hour round opens and prior ballots remain
