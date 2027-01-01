@@ -200,14 +200,39 @@ def rows(db,e,t,admin=False):
         result.append(dict(id=c.id,name=c.name,description=c.description,open=category_open(c,t),paused=c.paused,runoff=c.runoff_round,end=c.runoff_end,end_label=c.runoff_end.replace(tzinfo=timezone.utc).astimezone(NY).strftime("%b %d, %I:%M %p ET") if c.runoff_end else None,people=ranked,position=c.position))
     return result
 def open_due_runoffs(db,e,t):
-    """Open tied categories once regular voting or the previous runoff ends."""
+    """Open write-in contests and tied categories after voting closes."""
     if t<END or e.released or e.paused or not e.initialized:
         return 0
     opened=0
     for c in db.query(Category).order_by(Category.id):
-        if c.paused or (c.runoff_end and t<c.runoff_end):
+        if c.paused:
             continue
         people=db.query(Candidate).filter_by(category_id=c.id,active=True).filter(Candidate.disqualified_at.is_(None)).all()
+        # Apply the write-in contest policy once per category, including categories
+        # whose earlier runoff has already started. Preserve earlier ballots.
+        writein_ids={r[0] for r in db.query(WriteIn.candidate_id).filter_by(category_id=c.id)}
+        if writein_ids and not db.query(Audit.id).filter_by(
+            action="writein_runoff_policy",detail=str(c.id)
+        ).first():
+            regular_totals=tally(db,category_id=c.id,round_number=0)
+            writeins=[p for p in people if p.id in writein_ids and regular_totals.get(p.id,0)>0]
+            regular=[p for p in people if p.id not in writein_ids]
+            if writeins and regular:
+                leading=max(regular_totals.get(p.id,0) for p in regular)
+                finalists=writeins+[p for p in regular if regular_totals.get(p.id,0)==leading]
+                wanted={p.id for p in finalists}
+                current={p.id for p in people if p.runoff}
+                db.add(Audit(action="writein_runoff_policy",detail=str(c.id)))
+                if not c.runoff_round or current!=wanted:
+                    for p in people:
+                        p.runoff=p.id in wanted
+                    c.runoff_round+=1
+                    c.runoff_end=t+timedelta(hours=72)
+                    db.add(Audit(action="writein_runoff_opened",detail=f"Category {c.id}; round {c.runoff_round}; prior ballots preserved; ends {c.runoff_end.isoformat()} UTC"))
+                    opened+=1
+                    continue
+        if c.runoff_end and t<c.runoff_end:
+            continue
         pool=[p for p in people if p.runoff] if c.runoff_round else people
         totals=tally(db,category_id=c.id,round_number=c.runoff_round)
         best=max((totals.get(p.id,0) for p in pool),default=-1)
