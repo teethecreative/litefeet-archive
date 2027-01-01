@@ -10,6 +10,7 @@ from itsdangerous import URLSafeSerializer, BadSignature
 from sqlalchemy import Column, Integer, String, Text, DateTime, text
 from dca_rebuild.models import Base
 from dca_rebuild.dca_outreach import nomination_only_emails
+from dca_rebuild.dca_campaign_audience import DCA_AUDIENCES, dca_participant_emails
 
 class VaultCampaign(Base):
     __tablename__ = "vault_email_campaigns"
@@ -51,10 +52,13 @@ def install_campaigns(app, ns, admin_required, token, require_token):
     VaultCampaign.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     VaultCampaignSelection.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
     VaultCampaignDelivery.__table__.create(bind=ns["SessionLocal"].kw["bind"], checkfirst=True)
-    def clean_selection(db, values):
-        if not isinstance(values,list) or len(values)>10000: abort(400)
+    def blocked_contacts(db):
         blocked = {x.lower().strip() for x in json.loads(os.getenv("VAULT_BOUNCED_CONTACTS_JSON", "[]"))}
         blocked.update(db.execute(text("SELECT lower(trim(email)) FROM ledger_newsletter_subscribers WHERE is_active IS NOT TRUE OR unsubscribed_at IS NOT NULL")).scalars())
+        return blocked
+    def clean_selection(db, values):
+        if not isinstance(values,list) or len(values)>10000: abort(400)
+        blocked = blocked_contacts(db)
         known = set(json.loads(os.getenv("VAULT_HISTORICAL_CONTACTS_JSON","[]")))
         sql = """SELECT email FROM archive_users UNION SELECT email_address FROM vault_email_verification_codes
           UNION SELECT email_address FROM ledger_dca_nomination_contacts UNION SELECT submitter_email FROM ledger_dca_nomination_entries
@@ -148,6 +152,11 @@ def install_campaigns(app, ns, admin_required, token, require_token):
         return redirect(url_for("admin_vault_campaigns", edit=campaign_id), code=303)
 
     def eligible(db, audience="all", campaign_id=None):
+        if audience in DCA_AUDIENCES:
+            blocked = blocked_contacts(db)
+            return sorted(email for email in dca_participant_emails(db, audience)
+                          if len(email) <= 255 and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+                          and email not in blocked)
         if audience=="selected":
             return selection(db,"campaign-"+str(campaign_id) if campaign_id else session.get("vault_campaign_selection"))
 
@@ -155,7 +164,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
         historic = {x.lower().strip() for x in json.loads(os.getenv("VAULT_HISTORICAL_CONTACTS_JSON", "[]"))}
         rows = db.execute(text("""SELECT lower(trim(email)) AS email FROM ledger_newsletter_subscribers
           WHERE email IS NOT NULL GROUP BY lower(trim(email))
-          HAVING bool_and(is_active IS TRUE AND unsubscribed_at IS NULL) ORDER BY email""")).scalars()
+          HAVING min(CASE WHEN is_active IS TRUE AND unsubscribed_at IS NULL THEN 1 ELSE 0 END)=1 ORDER BY email""")).scalars()
         return [x for x in rows if x not in bounced and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", x) and (audience!="historical" or x in historic)]
     def signer():
         return URLSafeSerializer(app.secret_key, salt="vault-newsletter-unsubscribe-v1")
@@ -193,7 +202,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
             subject = request.form.get("subject","").strip()
             body = request.form.get("body","").strip()
             audience=request.form.get("audience","all")
-            if not subject or len(subject)>200 or "\n" in subject or "\r" in subject or not body or len(body)>12000 or audience not in ("all","historical","selected"):
+            if not subject or len(subject)>200 or "\n" in subject or "\r" in subject or not body or len(body)>12000 or audience not in ("all","historical","selected") + DCA_AUDIENCES:
                 abort(400)
             edit_id=request.form.get("campaign_id",type=int)
             with ns["SessionLocal"].begin() as db:
@@ -235,7 +244,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
             invite_recipient = selection(db, session.get("vault_campaign_selection")) if invite_mode else []
             recipients=eligible(db,selected.audience if selected else "selected",selected.id if selected else None)
             _, selected_cohort=selection_data(db,"campaign-"+str(selected.id) if selected and selected.audience=="selected" else session.get("vault_campaign_selection") if not selected else None)
-            audiences={a:len(eligible(db,a)) for a in ("all","historical")}
+            audiences={a:len(eligible(db,a)) for a in ("all","historical") + DCA_AUDIENCES}
             audiences["selected"]=len(eligible(db,"selected",selected.id if selected and selected.audience=="selected" else None))
         profile_choices = []
         if invite_mode and len(invite_recipient) == 1:
@@ -270,7 +279,7 @@ def install_campaigns(app, ns, admin_required, token, require_token):
                 if not configured() or not recipients or request.form.get("expected_count",type=int)!=len(recipients):
                     flash("Sending blocked: configuration, recipient count or eligibility changed. Review again.","admin")
                     return redirect(url_for("admin_vault_campaigns",edit=campaign_id),code=303)
-                if campaign.audience=="selected" and request.form.get("permission")!="yes": abort(400)
+                if campaign.audience in ("selected",) + DCA_AUDIENCES and request.form.get("permission")!="yes": abort(400)
                 campaign.status="sending"
                 for recipient in recipients:
                     db.add(VaultCampaignDelivery(campaign_id=campaign_id,email=recipient,status="pending"))
